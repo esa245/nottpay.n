@@ -1,0 +1,746 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  ExternalLink,
+  Layers,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Search,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
+import { auth } from '@/lib/firebase';
+import { ADMIN_EMAIL } from '@/lib/firebaseConfig';
+import { formatDate, formatTk, statusLabel } from '@/lib/constants';
+import type { SmmServiceItem } from '@/lib/types';
+import { useTelecom } from './TelecomContext';
+import { InnerTopBar } from './InnerTopBar';
+
+export function SmmPanelView() {
+  const { me, orders, lang, tr, toast, navigate, setSuccessModal } = useTelecom();
+
+  const [tab, setTab] = useState<'order' | 'history'>('order');
+  const [loadingServices, setLoadingServices] = useState(true);
+  const [configured, setConfigured] = useState<boolean>(true);
+  const [configReason, setConfigReason] = useState<string>('');
+  const [loadError, setLoadError] = useState<string>('');
+  const [services, setServices] = useState<SmmServiceItem[]>([]);
+
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [linkInput, setLinkInput] = useState<string>('');
+  const [quantityInput, setQuantityInput] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(null);
+
+  const isAdmin =
+    (auth.currentUser?.email || '').toLowerCase() === ADMIN_EMAIL ||
+    me?.role === 'admin';
+
+  const totalBalance = (Number(me?.balance) || 0) + (Number(me?.bonus) || 0);
+
+  const smmOrders = useMemo(
+    () => orders.filter((o) => o.type === 'service' && (o.sub === 'smm' || o.sub === 'bill')),
+    [orders]
+  );
+
+  const lastSyncedAtRef = React.useRef<number>(0);
+
+  const loadServices = useCallback(
+    async (showSpinner = false) => {
+      if (showSpinner) {
+        setLoadingServices(true);
+      }
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token) {
+          setLoadingServices(false);
+          return;
+        }
+        setLoadError('');
+        const res = await fetch('/api/smm?action=services', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const data = (await res.json()) as {
+          configured?: boolean;
+          reason?: string;
+          error?: string;
+          services?: SmmServiceItem[];
+        };
+
+        if (data.configured === false) {
+          setConfigured(false);
+          setConfigReason(data.reason || 'missing_url');
+          setServices([]);
+        } else {
+          setConfigured(true);
+          setConfigReason('');
+          if (!res.ok && data.error) {
+            setLoadError(data.error);
+            setServices([]);
+          } else {
+            const list = Array.isArray(data.services) ? data.services : [];
+            lastSyncedAtRef.current = Date.now();
+            setServices(list);
+            if (list.length > 0) {
+              setSelectedServiceId((prev) =>
+                prev && list.some((s) => s.service === prev) ? prev : list[0].service
+              );
+            }
+          }
+        }
+      } catch (err) {
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : tr('SMM সার্ভিস লোড ব্যর্থ হয়েছে', 'Failed to load SMM services')
+        );
+      } finally {
+        setLoadingServices(false);
+      }
+    },
+    [tr]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      if (!active) return;
+      await loadServices(false);
+    };
+    void init();
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncedAtRef.current > 30000) {
+        void loadServices(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [loadServices]);
+
+  const fetchServices = useCallback(() => {
+    void loadServices(true);
+  }, [loadServices]);
+
+  const categoryStats = useMemo(() => {
+    const map = new Map<string, number>();
+    services.forEach((s) => {
+      const cat = s.category || 'General';
+      map.set(cat, (map.get(cat) || 0) + 1);
+    });
+    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
+  }, [services]);
+
+  const filteredServices = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return services.filter((s) => {
+      const catName = s.category || 'General';
+      if (selectedCategory !== 'all' && catName !== selectedCategory) return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        catName.toLowerCase().includes(q) ||
+        s.service.toLowerCase().includes(q)
+      );
+    });
+  }, [services, selectedCategory, searchQuery]);
+
+  const selectedService = useMemo(
+    () =>
+      filteredServices.find((s) => s.service === selectedServiceId) ||
+      filteredServices[0] ||
+      null,
+    [filteredServices, selectedServiceId]
+  );
+
+  const qtyNum = Math.floor(Number(quantityInput) || 0);
+  const estimatedCost = useMemo(() => {
+    if (!selectedService || !(qtyNum > 0)) return 0;
+    return Math.max(1, Number(((selectedService.rate * qtyNum) / 1000).toFixed(2)));
+  }, [selectedService, qtyNum]);
+
+  const remainingBalance = Number((totalBalance - estimatedCost).toFixed(2));
+  const insufficientBalance = estimatedCost > 0 && remainingBalance < 0;
+
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedService) {
+      toast(tr('আগে একটি সার্ভিস নির্বাচন করুন', 'Please select a service first'), 'err');
+      return;
+    }
+    const cleanLink = linkInput.trim();
+    if (!cleanLink || /\s/.test(cleanLink)) {
+      toast(tr('সঠিক লিংক বা ইউজারনেম দিন', 'Enter a valid link or username'), 'err');
+      return;
+    }
+    if (qtyNum < selectedService.min || qtyNum > selectedService.max) {
+      toast(
+        tr(
+          `পরিমাণ ${selectedService.min} থেকে ${selectedService.max}-এর মধ্যে দিন`,
+          `Quantity must be between ${selectedService.min} and ${selectedService.max}`
+        ),
+        'err'
+      );
+      return;
+    }
+    if (insufficientBalance) {
+      toast(
+        tr('আপনার ওয়ালেটে পর্যাপ্ত টাকা নেই। আগে অ্যাড মানি করুন।', 'Insufficient wallet balance. Please Add Money first.'),
+        'err'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        toast(tr('আগে লগইন করুন', 'Please log in first'), 'err');
+        setSubmitting(false);
+        return;
+      }
+
+      const res = await fetch('/api/smm', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          serviceId: selectedService.service,
+          link: cleanLink,
+          quantity: qtyNum,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        smmOrderId?: string;
+        totalCost?: number;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        toast(data.error || tr('অর্ডার ব্যর্থ হয়েছে', 'Order failed'), 'err');
+        return;
+      }
+
+      setLinkInput('');
+      setQuantityInput('');
+      setTab('history');
+      setSuccessModal({
+        title: tr('SMM অর্ডার সফল!', 'SMM Order Placed!'),
+        text: tr(
+          `অর্ডার #${data.smmOrderId} গ্রহণ করা হয়েছে (${formatTk(data.totalCost || estimatedCost)} চার্জ)।`,
+          `Order #${data.smmOrderId} received (${formatTk(data.totalCost || estimatedCost)} charged).`
+        ),
+      });
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : tr('অর্ডার পাঠাতে সমস্যা হয়েছে', 'Failed to submit order'),
+        'err'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRefreshOrderStatus = async (orderId: string) => {
+    setRefreshingOrderId(orderId);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) return;
+      const res = await fetch(`/api/smm?action=status&orderId=${encodeURIComponent(orderId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      const data = (await res.json()) as { status?: string; error?: string };
+      if (!res.ok) {
+        toast(data.error || tr('স্ট্যাটাস আপডেট ব্যর্থ', 'Status update failed'), 'err');
+      } else {
+        toast(
+          tr(`বর্তমান স্ট্যাটাস: ${data.status || 'Pending'}`, `Current status: ${data.status || 'Pending'}`),
+          'ok'
+        );
+      }
+    } catch {
+      toast(tr('স্ট্যাটাস চেক করা যায়নি', 'Could not check status'), 'err');
+    } finally {
+      setRefreshingOrderId(null);
+    }
+  };
+
+  return (
+    <div className="pb-12">
+      <InnerTopBar title={tr('SMM প্যানেল', 'SMM Panel')} />
+
+      <div className="max-w-3xl mx-auto px-4 md:px-6 pt-4 space-y-4">
+        {/* User Wallet Balance Card */}
+        <div
+          className="relative overflow-hidden rounded-3xl p-5 text-white shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, var(--primary-dark), var(--primary), var(--purple))',
+          }}
+        >
+          <div
+            className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full opacity-35 blur-2xl"
+            style={{ background: 'var(--neon-purple)' }}
+          />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs text-white/80 font-medium">
+                <Wallet className="h-4 w-4 text-[var(--neon-green)]" />
+                <span>{tr('আপনার SMM ওয়ালেট ব্যালেন্স', 'Your SMM Wallet Balance')}</span>
+              </div>
+              <div className="mt-1 font-num text-3xl font-bold tracking-tight">
+                {formatTk(totalBalance)}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold">
+                  {tr('মেইন:', 'Main:')} {formatTk(me?.balance || 0)}
+                </span>
+                <span className="bonus-card rounded-lg px-2.5 py-0.5 font-num font-bold">
+                  {tr('বোনাস:', 'Bonus:')} {formatTk(me?.bonus || 0)}
+                </span>
+                <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold">
+                  {tr(`অর্ডার: ${smmOrders.length}টি`, `Orders: ${smmOrders.length}`)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate('#/deposit')}
+                className="bonus-card inline-flex items-center gap-1.5 min-h-[40px] rounded-xl px-4 text-xs font-extrabold shadow-md transition-transform active:scale-95"
+              >
+                <span>{tr('+ টাকা অ্যাড করুন', '+ Add Money')}</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void fetchServices()}
+                disabled={loadingServices}
+                aria-label={tr('রিফ্রেশ', 'Refresh')}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-colors"
+              >
+                <RefreshCw className={`h-4 w-4 ${loadingServices ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sub-Tabs */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--card)] border border-[var(--line)] p-1.5">
+          <button
+            type="button"
+            onClick={() => setTab('order')}
+            className={`flex items-center justify-center gap-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              tab === 'order' ? 'text-white shadow-sm' : 'text-[var(--muted)]'
+            }`}
+            style={
+              tab === 'order'
+                ? { background: 'linear-gradient(135deg, var(--primary), var(--purple))' }
+                : undefined
+            }
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>{tr('নতুন SMM অর্ডার', 'New SMM Order')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`flex items-center justify-center gap-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              tab === 'history' ? 'text-white shadow-sm' : 'text-[var(--muted)]'
+            }`}
+            style={
+              tab === 'history'
+                ? { background: 'linear-gradient(135deg, var(--primary), var(--purple))' }
+                : undefined
+            }
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>{tr(`আমার অর্ডার (${smmOrders.length})`, `My Orders (${smmOrders.length})`)}</span>
+          </button>
+        </div>
+
+        {tab === 'order' && (
+          <div className="space-y-4">
+            {loadingServices ? (
+              <div className="glass-card p-8 flex flex-col items-center justify-center gap-3 text-center">
+                <Loader2 className="h-7 w-7 animate-spin text-[var(--purple)]" />
+                <div className="text-sm font-semibold text-[var(--muted)]">
+                  {tr('লাইভ SMM সার্ভিস তালিকা লোড হচ্ছে...', 'Loading live SMM services...')}
+                </div>
+              </div>
+            ) : !configured ? (
+              <div className="glass-card p-5 space-y-3 border-amber-500/40">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="h-6 w-6 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-[var(--text)]">
+                      {tr('SMM API প্রোভাইডার সংযোগ বাকি আছে', 'SMM API Provider Not Connected')}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
+                      {configReason === 'missing_key'
+                        ? tr(
+                            'সার্ভারের Environment Secrets-এ SMM_API_KEY এবং SMM_API_URL সেট করুন।',
+                            'Set SMM_API_KEY and SMM_API_URL in your server Environment Secrets.'
+                          )
+                        : configReason === 'invalid_url'
+                        ? tr('সঠিক https:// SMM API URL দিন।', 'Enter a valid https:// SMM API URL.')
+                        : tr(
+                            'লাইভ সার্ভিস দেখাতে এডমিন প্যানেল থেকে আপনার SMM প্রোভাইডার API URL (যেমন https://panel.com/api/v2) এবং Secrets-এ SMM_API_KEY সেট করুন।',
+                            'Configure your SMM Provider API URL (e.g. https://panel.com/api/v2) in Admin Settings and SMM_API_KEY in Secrets.'
+                          )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('#/admin')}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl px-4 text-xs font-bold text-white"
+                      style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                    >
+                      <Shield className="h-4 w-4" />
+                      <span>{tr('এডমিন সেটিংসে যান', 'Go to Admin Settings')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void fetchServices()}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-4 text-xs font-bold"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>{tr('আবার চেক করুন', 'Check Again')}</span>
+                  </button>
+                </div>
+              </div>
+            ) : loadError ? (
+              <div className="glass-card p-5 space-y-3 border-red-500/40">
+                <div className="flex items-start gap-2.5 text-sm text-red-600 dark:text-red-400 font-semibold">
+                  <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                  <span>{loadError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void fetchServices()}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-4 text-xs font-bold"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{tr('পুনরায় চেষ্টা করুন', 'Retry')}</span>
+                </button>
+              </div>
+            ) : services.length === 0 ? (
+              <div className="glass-card p-8 text-center text-sm text-[var(--muted)]">
+                {tr('কোনো SMM সার্ভিস পাওয়া যায়নি।', 'No SMM services available.')}
+              </div>
+            ) : (
+              <>
+                {/* Search & Category Filter */}
+                <div className="glass-card p-4 space-y-3">
+                  <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted)]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={tr('সার্ভিস নাম, ক্যাটাগরি বা ID দিয়ে খুঁজুন...', 'Search by service name, category, or ID...')}
+                      className="w-full min-h-[44px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] pl-10 pr-4 text-sm outline-none focus:border-[var(--purple)]"
+                    />
+                  </div>
+
+                  {/* Category Dropdown */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                      {tr(`ক্যাটাগরি নির্বাচন করুন (${categoryStats.length}টি)`, `Select Category (${categoryStats.length})`)}
+                    </label>
+                    <select
+                      value={selectedCategory}
+                      onChange={(e) => {
+                        const nextCat = e.target.value;
+                        setSelectedCategory(nextCat);
+                        const q = searchQuery.trim().toLowerCase();
+                        const firstMatch = services.find((s) => {
+                          const catName = s.category || 'General';
+                          if (nextCat !== 'all' && catName !== nextCat) return false;
+                          if (!q) return true;
+                          return (
+                            s.name.toLowerCase().includes(q) ||
+                            catName.toLowerCase().includes(q) ||
+                            s.service.toLowerCase().includes(q)
+                          );
+                        });
+                        if (firstMatch) {
+                          setSelectedServiceId(firstMatch.service);
+                        }
+                      }}
+                      className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[var(--purple)]"
+                    >
+                      <option value="all">
+                        {tr(`সকল ক্যাটাগরি (${services.length}টি সার্ভিস)`, `All Categories (${services.length} services)`)}
+                      </option>
+                      {categoryStats.map((cat) => (
+                        <option key={cat.name} value={cat.name}>
+                          {cat.name} ({cat.count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Service Dropdown / Selector */}
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                      {tr(`সার্ভিস নির্বাচন করুন (${filteredServices.length}টি)`, `Select Service (${filteredServices.length})`)}
+                    </label>
+                    <select
+                      value={selectedService?.service || ''}
+                      onChange={(e) => setSelectedServiceId(e.target.value)}
+                      className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[var(--purple)]"
+                    >
+                      {filteredServices.length === 0 ? (
+                        <option value="">{tr('কোনো সার্ভিস পাওয়া যায়নি', 'No services found')}</option>
+                      ) : (
+                        filteredServices.map((s) => (
+                          <option key={s.service} value={s.service}>
+                            #{s.service} — {s.name} (৳{s.rate} / 1,000)
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  {selectedService && (
+                    <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 font-bold text-[var(--purple)]">
+                          <Layers className="h-3.5 w-3.5" />
+                          <span>{selectedService.category}</span>
+                        </span>
+                        <span className="font-num font-bold text-sm text-[var(--text)]">
+                          {formatTk(selectedService.rate)} / 1,000
+                        </span>
+                      </div>
+                      <div className="font-semibold text-[var(--text)] leading-snug">
+                        #{selectedService.service} · {selectedService.name}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
+                        <span className="font-num">{tr('সর্বনিম্ন:', 'Min:')} {selectedService.min}</span>
+                        <span>·</span>
+                        <span className="font-num">
+                          {tr('সর্বোচ্চ:', 'Max:')} {selectedService.max.toLocaleString('en-US')}
+                        </span>
+                        <span className="rounded-md bg-[color-mix(in_srgb,var(--purple)_12%,var(--card))] px-1.5 py-0.5 font-bold text-[var(--purple)]">
+                          {tr('লাইভ অটো রেট', 'Live Auto Rate')}
+                        </span>
+                        {selectedService.refill && (
+                          <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                            {tr('Refill আছে', 'Refill Enabled')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Order Form */}
+                {selectedService && (
+                  <form onSubmit={handleSubmitOrder} className="glass-card p-4 sm:p-5 space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                        {tr('লিংক / প্রোফাইল URL', 'Link / Profile URL')}
+                      </label>
+                      <div className="relative">
+                        <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted)]" />
+                        <input
+                          type="text"
+                          required
+                          value={linkInput}
+                          onChange={(e) => setLinkInput(e.target.value)}
+                          placeholder={tr('https://facebook.com/... বা পোস্ট লিংক', 'https://facebook.com/... or post link')}
+                          className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] pl-10 pr-4 text-sm outline-none focus:border-[var(--purple)]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                        {tr('পরিমাণ', 'Quantity')} ({selectedService.min} – {selectedService.max})
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={selectedService.min}
+                        max={selectedService.max}
+                        value={quantityInput}
+                        onChange={(e) => setQuantityInput(e.target.value)}
+                        placeholder={tr(`যেমন: ${Math.max(selectedService.min, 1000)}`, `e.g., ${Math.max(selectedService.min, 1000)}`)}
+                        className="font-num w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 text-sm outline-none focus:border-[var(--purple)]"
+                      />
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {[100, 500, 1000, 5000]
+                          .filter((q) => q >= selectedService.min && q <= selectedService.max)
+                          .map((q) => (
+                            <button
+                              key={q}
+                              type="button"
+                              onClick={() => setQuantityInput(String(q))}
+                              className="font-num min-h-[32px] rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-xs font-semibold hover:border-[var(--purple)]"
+                            >
+                              {q}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+
+                    {/* Live Cost & Remaining Balance Breakdown */}
+                    <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-[var(--muted)]">{tr('মোট চার্জ', 'Total Charge')}</span>
+                        <span className="font-num font-bold text-sm text-[var(--text)]">
+                          {formatTk(estimatedCost)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[var(--muted)]">{tr('আপনার বর্তমান টাকা', 'Current Balance')}</span>
+                        <span className="font-num font-semibold text-[var(--text)]">
+                          {formatTk(totalBalance)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-t border-[var(--line)] pt-1.5">
+                        <span className="text-[var(--muted)]">{tr('অর্ডার পরবর্তী ব্যালেন্স', 'Remaining Balance')}</span>
+                        <span
+                          className={`font-num font-bold ${
+                            insufficientBalance
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {formatTk(remainingBalance)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {insufficientBalance && (
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-500/35 bg-red-500/10 p-3 text-xs font-semibold text-red-600 dark:text-red-400">
+                        <span>{tr('আপনার ব্যালেন্স যথেষ্ট নয়।', 'Insufficient balance.')}</span>
+                        <button
+                          type="button"
+                          onClick={() => navigate('#/deposit')}
+                          className="rounded-lg bg-red-600 px-3 py-1 text-white font-bold"
+                        >
+                          {tr('অ্যাড মানি', 'Add Money')}
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting || insufficientBalance}
+                      className="w-full min-h-[48px] rounded-2xl font-bold text-base text-white shadow-lg transition-transform active:scale-[0.98] disabled:opacity-55"
+                      style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                    >
+                      {submitting
+                        ? tr('অর্ডার প্রসেস হচ্ছে...', 'Placing order...')
+                        : tr(`অর্ডার কনফার্ম করুন (${formatTk(estimatedCost)})`, `Confirm Order (${formatTk(estimatedCost)})`)}
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === 'history' && (
+          <div className="glass-card overflow-hidden divide-y divide-[var(--line)]">
+            {smmOrders.length === 0 ? (
+              <div className="p-10 text-center text-sm text-[var(--muted)]">
+                {tr('এখনো কোনো SMM অর্ডার করা হয়নি।', 'No SMM orders placed yet.')}
+              </div>
+            ) : (
+              smmOrders.map((o) => {
+                const stColor =
+                  o.status === 'done'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : o.status === 'rejected'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-amber-600 dark:text-amber-400';
+
+                return (
+                  <div key={o.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[var(--text)] truncate">
+                          {o.title || tr('SMM অর্ডার', 'SMM Order')}
+                        </div>
+                        <div className="font-num text-xs text-[var(--muted)] truncate mt-0.5 flex items-center gap-1">
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{o.number}</span>
+                        </div>
+                        <div className="font-num text-[11px] text-[var(--muted)] mt-1 flex flex-wrap gap-x-2.5">
+                          {o.smmOrderId && <span>API Order: #{o.smmOrderId}</span>}
+                          {o.smmQuantity && <span>Qty: {o.smmQuantity}</span>}
+                          {o.smmStartCount !== undefined && (
+                            <span>Start: {o.smmStartCount}</span>
+                          )}
+                          {o.smmRemains !== undefined && (
+                            <span>Remains: {o.smmRemains}</span>
+                          )}
+                          <span>{formatDate(o.createdAt, lang)}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-num text-sm font-bold">{formatTk(o.total)}</div>
+                        <div className={`text-xs font-bold ${stColor}`}>
+                          {o.smmStatus || statusLabel(o.status, lang)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {o.smmOrderId && o.status === 'pending' && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={refreshingOrderId === o.id}
+                          onClick={() => void handleRefreshOrderStatus(o.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-1.5 text-xs font-bold text-[var(--purple)] hover:border-[var(--purple)]"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              refreshingOrderId === o.id ? 'animate-spin' : ''
+                            }`}
+                          />
+                          <span>{tr('লাইভ স্ট্যাটাস চেক', 'Check Live Status')}</span>
+                        </button>
+                      </div>
+                    )}
+                    {o.status === 'done' && (
+                      <div className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>{tr('অর্ডার সম্পন্ন', 'Order Completed')}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

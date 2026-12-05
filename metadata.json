@@ -1,0 +1,6 @@
+{
+  "name": "MyTelecom",
+  "description": "মোবাইল রিচার্জ, অফার ও ডিজিটাল ওয়ালেট সেবা",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

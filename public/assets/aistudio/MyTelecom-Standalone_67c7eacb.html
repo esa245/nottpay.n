@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#e5126f">
+<meta name="description" content="মোবাইল রিচার্জ, অফার ও ডিজিটাল ওয়ালেট সেবা">
+<title>MyTelecom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+
+:root{--p:#e5126f;--p2:#ff4d94;--bg:#f4f5fa;--card:#ffffff;--text:#1d1f2b;--muted:#7b8094;--line:#eceef5;--ok:#16a34a;--warn:#f59e0b;--bad:#ef4444;--sh:0 8px 30px rgba(30,30,60,.08);--r:20px}
+[data-theme=dark]{--bg:#0f1117;--card:#181b25;--text:#eef0f7;--muted:#9096ad;--line:#262a38;--sh:0 8px 30px rgba(0,0,0,.4)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:'Hind Siliguri','Poppins',system-ui,sans-serif;background:#dfe2ee;color:var(--text);font-size:15px;line-height:1.45}
+[data-theme=dark] body{background:#07080c}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
+svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{max-width:480px;min-height:100vh;margin:0 auto;background:var(--bg);position:relative;box-shadow:0 0 60px rgba(0,0,0,.12);overflow-x:hidden}
+#view{padding-bottom:92px;min-height:100vh;animation:fadeUp .35s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.mono{font-family:'Poppins',sans-serif}
+
+/* header */
+.hero{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;padding:22px 18px 92px;border-radius:0 0 36px 36px;position:relative;overflow:hidden}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero:before{width:200px;height:200px;right:-60px;top:-80px}
+.hero:after{width:140px;height:140px;left:-50px;bottom:-60px;background:rgba(255,255,255,.08)}
+.hero-row{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.avatar{width:58px;height:58px;border-radius:50%;background:#fff;color:var(--p);display:grid;place-items:center;font-weight:700;font-size:22px;border:3px solid rgba(255,255,255,.7);box-shadow:0 6px 16px rgba(0,0,0,.18);flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.hello{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.balpill{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--p);padding:6px 14px 6px 8px;border-radius:99px;font-weight:600;font-size:13.5px;margin-top:6px;box-shadow:0 6px 16px rgba(0,0,0,.14);min-width:150px}
+.balpill .ic{width:24px;height:24px;border-radius:8px;background:var(--p);color:#fff;display:grid;place-items:center;font-size:14px}
+.balpill b{font-family:'Poppins',sans-serif;font-size:15px}
+.bell{margin-left:auto;width:46px;height:46px;border-radius:50%;background:#fff;color:var(--p);display:grid;place-items:center;font-size:21px;position:relative;box-shadow:0 6px 16px rgba(0,0,0,.14)}
+.bell .dot{position:absolute;top:9px;right:10px;width:9px;height:9px;background:#ff4d4d;border-radius:50%;border:2px solid #fff}
+
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);border:1px solid var(--line)}
+.feat{margin:-64px 16px 0;padding:18px 8px 26px;position:relative;z-index:2}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 4px}
+.fi{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:12.2px;font-weight:500;padding:0 2px;transition:transform .15s}
+.fi:active{transform:scale(.93)}
+.fi .ci{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:25px;transition:transform .2s}
+.fi:hover .ci{transform:translateY(-2px)}
+.more{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 14px;font-size:12.5px;color:var(--p);font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.06);display:flex;align-items:center;gap:4px}
+.more svg{transition:transform .25s}.more.open svg{transform:rotate(180deg)}
+
+.notice{margin:28px 16px 0;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--p) 8%,var(--card));border:1px solid color-mix(in srgb,var(--p) 30%,var(--card));border-radius:14px;padding:9px 12px;overflow:hidden;color:var(--p);font-weight:600;font-size:13.5px}
+.notice .mq{overflow:hidden;white-space:nowrap;flex:1}
+.notice .mq span{display:inline-block;padding-left:100%;animation:mq 18s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+
+/* slider */
+.slider{margin:16px 16px 0;border-radius:18px;overflow:hidden;position:relative;aspect-ratio:16/6.6;background:linear-gradient(135deg,#ddd,#eee);box-shadow:var(--sh);touch-action:pan-y}
+.sl{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+.sl.on{opacity:1;pointer-events:auto;z-index:2}
+.sl img.bg{width:100%;height:100%;object-fit:cover;display:block}
+.anim-slide .sl{opacity:1;transform:translateX(105%)}
+.anim-slide .sl.on{transform:none}
+.anim-slide .sl.prev{transform:translateX(-105%)}
+.anim-zoom .sl img.bg{transform:scale(1.18);transition:transform 6s ease-out}
+.anim-zoom .sl.on img.bg{transform:scale(1)}
+.anim-flip{perspective:900px}
+.anim-flip .sl{transform:rotateY(80deg);backface-visibility:hidden}
+.anim-flip .sl.on{transform:none}
+.sl.tpl{padding:16px 18px;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:4px;overflow:hidden}
+.sl.tpl:before{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.14)}
+.sl.tpl:after{content:"";position:absolute;right:50px;bottom:-60px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1)}
+.sl.tpl h3{margin:0;font-size:22px;line-height:1.15;max-width:70%;position:relative;z-index:1;text-shadow:0 2px 10px rgba(0,0,0,.18)}
+.sl.tpl p{margin:0;font-size:13.5px;opacity:.95;max-width:70%;position:relative;z-index:1}
+.sl.tpl .bt{align-self:flex-start;margin-top:8px;background:#fff;color:#222;padding:5px 16px;border-radius:99px;font-weight:700;font-size:13px;position:relative;z-index:1;box-shadow:0 6px 14px rgba(0,0,0,.2)}
+.sl.tpl .bt:after{content:"";}
+.sl .cd{position:absolute;right:12px;bottom:10px;z-index:3;display:flex;gap:4px;font-family:'Poppins',sans-serif}
+.sl .cd i{font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:7px;padding:3px 6px;font-size:12px;font-weight:600;backdrop-filter:blur(4px)}
+.sl.on .tpl-in>*{animation:txt .7s .15s both}
+@keyframes txt{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.shine:after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.6s infinite;z-index:3;pointer-events:none}
+@keyframes shine{0%{left:-60%}60%,100%{left:140%}}
+.dots{position:absolute;bottom:7px;left:0;right:0;display:flex;justify-content:center;gap:5px;z-index:4}
+.dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.6);transition:all .3s}
+.dots i.on{width:18px;background:#fff}
+
+.sec{margin:22px 18px 10px;font-size:16.5px;font-weight:700}
+.sec small{color:var(--muted);font-weight:500}
+.row4{margin:0 16px;padding:16px 6px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ri{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;color:var(--text);font-family:'Poppins','Hind Siliguri',sans-serif;font-weight:500}
+.ri .ci{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;overflow:hidden}
+.ri .ci img{width:100%;height:100%;object-fit:cover}
+
+/* bottom nav */
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 0 10px;z-index:50;box-shadow:0 -10px 30px rgba(0,0,0,.05)}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted);font-weight:500;position:relative;transition:color .2s}
+.nav a svg{font-size:23px}
+.nav a.on{color:var(--p)}
+.nav a.on:before{content:"";position:absolute;top:-9px;width:26px;height:3px;border-radius:0 0 4px 4px;background:var(--p)}
+
+/* inner top */
+.top{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 14px;position:sticky;top:0;z-index:40}
+.top h1{margin:0;font-size:18px;font-weight:700;flex:1;text-align:center}
+.top .ib{width:36px;height:36px;display:grid;place-items:center;font-size:22px;border-radius:50%}
+.top .ib:active{background:rgba(255,255,255,.2)}
+.sub{background:linear-gradient(135deg,color-mix(in srgb,var(--p) 92%,#fff),color-mix(in srgb,var(--p2) 92%,#fff));color:#fff;text-align:center;font-size:13.5px;padding:2px 16px 38px;border-radius:0 0 30px 30px;margin-top:-1px}
+.pull{margin-top:-30px;position:relative;z-index:2}
+
+.opg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 14px}
+.opc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 6px 16px;text-align:center;box-shadow:var(--sh);font-family:'Poppins',sans-serif;font-weight:600;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:12px;transition:transform .15s,box-shadow .15s}
+.opc:active{transform:scale(.96)}
+.opc:hover{box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.logo{width:44px;height:44px;border-radius:50%;background:var(--bg);display:grid;place-items:center;overflow:hidden;font-weight:700;color:#fff;font-size:15px;flex:none}
+.logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+
+.tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:68px;z-index:30;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1;padding:13px 14px;font-weight:600;font-size:14.5px;color:var(--text);position:relative;white-space:nowrap}
+.tabs button.on{color:var(--p)}
+.tabs button.on:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--p)}
+.chips{display:flex;gap:8px;padding:12px 14px;background:color-mix(in srgb,var(--bg) 80%,var(--card));overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.chip{padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;white-space:nowrap;font-family:'Poppins','Hind Siliguri',sans-serif}
+.chip.on{border-color:var(--p);color:var(--p);background:color-mix(in srgb,var(--p) 8%,var(--card));font-weight:600}
+
+.of{display:flex;align-items:center;gap:12px;padding:16px 14px;background:var(--card);border-bottom:1px solid var(--line);transition:background .15s;width:100%;text-align:left}
+.of:active{background:color-mix(in srgb,var(--p) 6%,var(--card))}
+.of .lg{width:32px;height:32px;border-radius:8px;overflow:hidden;background:#fff;flex:none;display:grid;place-items:center;border:1px solid var(--line)}
+.of .lg img{width:100%;height:100%;object-fit:contain}
+.of .tt{flex:1;min-width:0}
+.of .tt b{display:block;font-family:'Poppins',sans-serif;font-weight:600;font-size:15.5px}
+.of .tt s{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);text-decoration:none;margin-top:2px}
+.tag{display:inline-block;background:var(--p);color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:5px;margin-top:6px}
+.of .pr{font-family:'Poppins',sans-serif;font-weight:700;font-size:18px;color:var(--p);white-space:nowrap;text-align:right}
+.of .pr small{display:block;font-size:11.5px;color:var(--ok);font-weight:600}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty svg{font-size:46px;opacity:.5;margin-bottom:8px}
+
+/* forms */
+.pad{padding:16px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:600;margin:0 0 6px 2px;color:var(--muted)}
+.inp{width:100%;padding:13px 15px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);outline:none;transition:border-color .2s,box-shadow .2s}
+.inp:focus{border-color:var(--p);box-shadow:0 0 0 4px color-mix(in srgb,var(--p) 14%,transparent)}
+.btn{width:100%;padding:14px;border-radius:16px;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,var(--p),var(--p2));box-shadow:0 10px 22px color-mix(in srgb,var(--p) 35%,transparent);transition:transform .15s,opacity .2s}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.6}
+.btn.ghost{background:var(--card);color:var(--p);box-shadow:none;border:1.5px solid var(--p)}
+.pm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.pm button{border:1.5px solid var(--line);border-radius:14px;padding:10px 4px;background:var(--card);font-weight:700;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:all .2s}
+.pm button i{width:28px;height:28px;border-radius:50%;color:#fff;display:grid;place-items:center;font-style:normal;font-size:13px;font-family:'Poppins',sans-serif}
+.pm button.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 8%,var(--card));transform:translateY(-2px)}
+.info{background:color-mix(in srgb,var(--p) 7%,var(--card));border:1px dashed color-mix(in srgb,var(--p) 45%,var(--card));border-radius:14px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+.info .num{display:flex;align-items:center;justify-content:space-between;font-family:'Poppins',sans-serif;font-weight:700;font-size:18px;color:var(--p);margin-top:2px}
+.info .num button{font-size:12.5px;background:var(--p);color:#fff;padding:3px 10px;border-radius:8px;display:flex;align-items:center;gap:4px}
+.promo{background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px;box-shadow:0 8px 20px rgba(22,163,74,.25)}
+.promo svg{font-size:26px;flex:none}
+.amts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.amts button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 13px;font-family:'Poppins',sans-serif;font-size:13px;font-weight:500}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.sum div{display:flex;justify-content:space-between;padding:3px 0}
+.sum div.t{border-top:1px dashed var(--line);margin-top:6px;padding-top:9px;font-weight:700;font-size:16px;color:var(--p)}
+
+/* statement */
+.tx{display:flex;gap:12px;align-items:center;padding:14px;background:var(--card);border-bottom:1px solid var(--line)}
+.tx .ti{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:20px;flex:none}
+.tx .tm{flex:1;min-width:0}
+.tx .tm b{display:block;font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .tm small{color:var(--muted);font-size:12px}
+.tx .ta{text-align:right;font-family:'Poppins',sans-serif;font-weight:700}
+.tx .ta.pos{color:var(--ok)}.tx .ta.neg{color:var(--text)}
+.st{display:inline-block;font-size:10.5px;padding:1px 8px;border-radius:99px;font-weight:600;margin-left:6px;font-family:'Hind Siliguri',sans-serif}
+.st.pending{background:#fef3c7;color:#b45309}.st.done{background:#dcfce7;color:#15803d}.st.rejected{background:#fee2e2;color:#b91c1c}
+
+.menu{margin:0 16px}
+.mi{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:500;width:100%;text-align:left}
+.mi:last-child{border:0}
+.mi .ci{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px}
+.mi small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.mi>svg:last-child{margin-left:auto;color:var(--muted)}
+.statbox{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px 14px}
+.statbox .card{padding:14px;text-align:center}
+.statbox b{display:block;font-family:'Poppins',sans-serif;font-size:22px;color:var(--p)}
+.statbox span{font-size:12.5px;color:var(--muted)}
+.refcode{margin:0 16px 16px;padding:18px;text-align:center;background:linear-gradient(135deg,#1e1b4b,#4f46e5);color:#fff;border-radius:20px;box-shadow:0 12px 30px rgba(79,70,229,.35);position:relative;overflow:hidden}
+.refcode:before{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1)}
+.refcode .code{font-family:'Poppins',sans-serif;font-size:30px;font-weight:700;letter-spacing:5px;margin:6px 0 12px}
+.refcode .btns{display:flex;gap:8px;justify-content:center;position:relative}
+.refcode .btns button{background:#fff;color:#4f46e5;padding:7px 18px;border-radius:99px;font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px}
+
+/* auth */
+.auth{min-height:100vh;display:flex;flex-direction:column}
+.auth .hero{padding:46px 24px 80px;text-align:center}
+.auth .logo-big{width:78px;height:78px;border-radius:24px;background:#fff;margin:0 auto 12px;display:grid;place-items:center;color:var(--p);font-size:34px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.2);overflow:hidden;position:relative;z-index:1}
+.auth .logo-big img{width:100%;height:100%;object-fit:contain}
+.auth h2{margin:0;font-family:'Poppins',sans-serif;position:relative;z-index:1}
+.auth p{margin:4px 0 0;opacity:.9;font-size:14px;position:relative;z-index:1}
+.auth .box{margin:-52px 16px 24px;padding:20px 18px;position:relative;z-index:2}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:14px;padding:4px;margin-bottom:16px}
+.seg button{padding:10px;border-radius:11px;font-weight:700;color:var(--muted);transition:all .25s}
+.seg button.on{background:var(--card);color:var(--p);box-shadow:0 4px 12px rgba(0,0,0,.08)}
+
+/* sheet / toast */
+.ov{position:fixed;inset:0;background:rgba(10,12,25,.55);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fd .2s both;backdrop-filter:blur(3px)}
+@keyframes fd{from{opacity:0}to{opacity:1}}
+.sheet{background:var(--card);width:min(100%,480px);border-radius:26px 26px 0 0;padding:10px 18px 24px;max-height:92vh;overflow:auto;animation:up .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.sheet .grab{width:42px;height:5px;background:var(--line);border-radius:9px;margin:0 auto 14px}
+.sheet h3{margin:0 0 4px;font-family:'Poppins',sans-serif}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#171a26;color:#fff;padding:11px 20px;border-radius:99px;z-index:200;font-size:14px;font-weight:500;box-shadow:0 12px 30px rgba(0,0,0,.3);animation:tst .3s both;max-width:90%;text-align:center}
+.toast.err{background:#b91c1c}.toast.ok{background:#15803d}
+@keyframes tst{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.success{text-align:center;padding:10px 0}
+.success .ck{width:78px;height:78px;border-radius:50%;background:#dcfce7;color:#16a34a;display:grid;place-items:center;font-size:42px;margin:6px auto 12px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.sk{background:linear-gradient(90deg,var(--line) 25%,color-mix(in srgb,var(--line) 50%,var(--card)) 50%,var(--line) 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:12px}
+@keyframes sk{to{background-position:-200% 0}}
+.mnt{min-height:100vh;display:grid;place-items:center;text-align:center;padding:30px}
+.mnt h2{margin:10px 0 4px}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.sw i{width:46px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:.25s}
+.sw i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.sw.on i{background:var(--p)}.sw.on i:after{left:23px}
+
+
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>এই সাইট চালাতে JavaScript চালু করুন।</noscript>
+<script type="module">
+
+//<![CDATA[
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, doc, collection, onSnapshot, setDoc, getDoc, updateDoc, query, where, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+/* ============ 1) এখানে আপনার Firebase কনফিগ বসান ============ */
+const FIREBASE_CONFIG = {
+  apiKey: 'YOUR_API_KEY',
+  authDomain: 'YOUR_PROJECT.firebaseapp.com',
+  projectId: 'YOUR_PROJECT_ID',
+  appId: 'YOUR_APP_ID'
+};
+/* ============================================================ */
+
+const EMAIL_DOMAIN = '@tel.app';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tk = n => '৳' + (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const isConfigured = !String(FIREBASE_CONFIG.apiKey).startsWith('YOUR_');
+
+/* ---------- icons ---------- */
+const P = {
+  swap: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+  cash: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  headset: '<path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  mega: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  game: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.42.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z"/>',
+  tag: '<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  fb: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>'
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+
+/* ---------- state ---------- */
+const S = { cfg: {}, ops: [], offers: [], banners: [], camps: [], me: null, uid: null, orders: [], deposits: [], ledger: [], refs: [], ready: { cfg: false, auth: false }, authMode: 'login', theme: 'light', moreOpen: false };
+const DEF = {
+  siteName: 'MyTelecom', tagline: 'রিচার্জ • অফার • আর্ন', logoUrl: '', faviconUrl: '', primaryColor: '#e5126f', secondaryColor: '#ff4d94',
+  noticeText: 'স্বাগতম! সেরা অফারে রিচার্জ করুন নিমেষেই।', bannerAnim: 'slide', bannerSpeed: 4500, features: {},
+  minDeposit: 50, minRecharge: 10, minSend: 50, minCash: 100, sendFeePercent: 1.5, sendFeeMin: 5, cashFeePercent: 1.85, cashFeeMin: 10,
+  signupBonus: 0, refCommissionPercent: 1, payBkash: '', payNagad: '', payRocket: '', payBank: '',
+  linkFacebook: '', linkWebsite: '', linkAgent: '', linkTelegram: '', linkWhatsapp: '', supportPhone: '', supportText: 'যেকোনো সমস্যায় আমাদের সাথে যোগাযোগ করুন।',
+  maintenance: false, maintenanceMsg: 'সাইট রক্ষণাবেক্ষণের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'
+};
+try { const c = JSON.parse(localStorage.getItem('cfgCache') || 'null'); if (c) S.cfg = c; } catch (e) { }
+try { S.theme = localStorage.getItem('theme') || 'light'; } catch (e) { }
+const C = k => (S.cfg[k] !== undefined && S.cfg[k] !== null && S.cfg[k] !== '' ? S.cfg[k] : DEF[k]);
+
+/* ---------- helpers ---------- */
+function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+function sheet(html, onclose) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`;
+  const close = () => { o.remove(); if (onclose) onclose(); };
+  o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) close(); });
+  document.body.appendChild(o); return { el: o, close };
+}
+function logoBox(url, name, color, cls = 'logo') {
+  const ch = esc((name || '?').trim().charAt(0).toUpperCase());
+  return `<div class="${cls}" style="${url ? '' : 'background:' + (color || 'var(--p)')}">${url ? `<img src="${esc(url)}" alt="" loading="lazy" onerror="this.remove()">` : ch}</div>`;
+}
+function copyText(t) { try { navigator.clipboard.writeText(t); toast('কপি হয়েছে', 'ok'); } catch (e) { const i = document.createElement('input'); i.value = t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); toast('কপি হয়েছে', 'ok'); } }
+function fmtDate(ts) { const d = ts && ts.toDate ? ts.toDate() : (ts ? new Date(ts) : new Date()); return d.toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+const tsMs = ts => (ts && ts.toMillis ? ts.toMillis() : (ts ? +new Date(ts) : Date.now()));
+const stBn = s => ({ pending: 'প্রসেসিং', done: 'সফল', rejected: 'বাতিল' }[s] || s);
+const toLink = u => { u = String(u || '').trim(); if (!u) return ''; if (/^(https?:|tel:|mailto:)/.test(u)) return u; if (/^\d{8,}$/.test(u)) return 'https://wa.me/' + u; return 'https://' + u; };
+const isActiveWin = x => { const n = Date.now(); return x.active !== false && (!x.startAt || Date.parse(x.startAt) <= n) && (!x.endAt || Date.parse(x.endAt) >= n); };
+
+/* ---------- branding ---------- */
+function applyBrand() {
+  const r = document.documentElement.style;
+  r.setProperty('--p', C('primaryColor')); r.setProperty('--p2', C('secondaryColor'));
+  document.documentElement.setAttribute('data-theme', S.theme);
+  document.title = C('siteName');
+  const href = C('faviconUrl') || C('logoUrl');
+  if (href) {
+    let l = document.querySelector('link[rel="icon"]'); if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); } l.href = href;
+    let a = document.querySelector('link[rel="apple-touch-icon"]'); if (!a) { a = document.createElement('link'); a.rel = 'apple-touch-icon'; document.head.appendChild(a); } a.href = href;
+  }
+  let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); } m.content = C('primaryColor');
+}
+
+/* ---------- campaign / bonus preview ---------- */
+function bestCampaign(type, amount, extra = {}) {
+  let best = null, bv = 0;
+  S.camps.filter(c => c.type === type && isActiveWin(c)).forEach(c => {
+    if (c.minAmount && amount < Number(c.minAmount)) return;
+    if (c.method && c.method !== 'any' && extra.method && c.method !== extra.method) return;
+    if (c.operatorId && c.operatorId !== 'any' && extra.operatorId && c.operatorId !== extra.operatorId) return;
+    let b = c.valueType === 'fixed' ? Number(c.value) : amount * Number(c.value) / 100;
+    if (c.maxBonus) b = Math.min(b, Number(c.maxBonus));
+    b = Math.floor(b);
+    if (b > bv) { bv = b; best = c; }
+  });
+  return best ? { camp: best, bonus: bv } : null;
+}
+
+/* ---------- firebase ---------- */
+let app, auth, db;
+if (isConfigured) { app = initializeApp(FIREBASE_CONFIG); auth = getAuth(app); db = getFirestore(app); }
+const unsubs = [];
+
+function subPublic() {
+  const wrap = (name, key, sort) => onSnapshot(collection(db, name), s => {
+    S[key] = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (sort) S[key].sort(sort);
+    rerender();
+  }, e => console.warn(name, e.message));
+  onSnapshot(doc(db, 'settings', 'app'), s => {
+    S.cfg = s.exists() ? s.data() : {}; S.ready.cfg = true;
+    try { localStorage.setItem('cfgCache', JSON.stringify(S.cfg)); } catch (e) { }
+    applyBrand(); rerender(true);
+  }, e => { S.ready.cfg = true; console.warn(e.message); rerender(true); });
+  const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
+  wrap('operators', 'ops', byOrder); wrap('offers', 'offers', byOrder); wrap('banners', 'banners', byOrder); wrap('campaigns', 'camps');
+}
+function subUser(uid) {
+  unsubs.push(onSnapshot(doc(db, 'users', uid), async s => {
+    if (!s.exists()) { await ensureUserDoc(); return; }
+    S.me = { id: s.id, ...s.data() }; rerender();
+  }));
+  const own = (name, key) => unsubs.push(onSnapshot(query(collection(db, name), where('uid', '==', uid)), s => {
+    S[key] = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); rerender();
+  }, e => console.warn(name, e.message)));
+  own('orders', 'orders'); own('deposits', 'deposits'); own('ledger', 'ledger');
+}
+async function ensureUserDoc(extra = {}) {
+  const u = auth.currentUser; if (!u) return;
+  const phone = (u.email || '').replace(EMAIL_DOMAIN, '');
+  const base = { name: extra.name || ('ইউজার ' + phone.slice(-4)), phone, balance: 0, bonus: 0, refCode: Math.random().toString(36).slice(2, 8).toUpperCase(), refBy: extra.refBy || '', blocked: false, createdAt: serverTimestamp() };
+  const sb = Number(C('signupBonus')) || 0; base.bonus = sb;
+  await setDoc(doc(db, 'users', u.uid), base);
+  if (base.refBy) { try { await setDoc(doc(db, 'referrals', u.uid), { uid: u.uid, refCode: base.refBy, name: base.name, phone: phone.slice(0, 3) + '****' + phone.slice(-3), createdAt: serverTimestamp() }); } catch (e) { console.warn(e.message); } }
+}
+function subRefs() {
+  if (!S.me || S._refSub === S.me.refCode) return; S._refSub = S.me.refCode;
+  unsubs.push(onSnapshot(query(collection(db, 'referrals'), where('refCode', '==', S.me.refCode)), s => { S.refs = s.docs.map(d => ({ id: d.id, ...d.data() })); rerender(); }, e => console.warn(e.message)));
+}
+
+/* ---------- ordering (client side atomic batch, guarded by Firestore rules) ---------- */
+async function placeOrder(o) {
+  const me = S.me; const total = Number(o.amount) + Number(o.fee || 0);
+  if (!me) return toast('আগে লগইন করুন', 'err');
+  if (me.blocked) return toast('আপনার অ্যাকাউন্ট ব্লক করা আছে', 'err');
+  if (!(total > 0)) return toast('সঠিক পরিমাণ দিন', 'err');
+  if ((me.balance || 0) + (me.bonus || 0) < total) return toast('ব্যালেন্স যথেষ্ট নয়। আগে অ্যাড মানি করুন।', 'err');
+  const useBonus = Math.min(me.bonus || 0, total), useMain = total - useBonus;
+  const ref = doc(collection(db, 'orders'));
+  const data = Object.assign({ uid: S.uid, status: 'pending', amount: Number(o.amount), fee: Number(o.fee || 0), total, paidBonus: useBonus, paidMain: useMain, createdAt: serverTimestamp() }, o.data);
+  const b = writeBatch(db);
+  b.set(ref, data);
+  b.update(doc(db, 'users', S.uid), { balance: (me.balance || 0) - useMain, bonus: (me.bonus || 0) - useBonus, lastTx: ref.id });
+  await b.commit();
+  return ref.id;
+}
+function successSheet(title, text) {
+  const s = sheet(`<div class="success"><div class="ck">${ic('check')}</div><h3>${esc(title)}</h3><p style="color:var(--muted);margin:6px 0 18px">${esc(text)}</p><button class="btn" data-close>ঠিক আছে</button><button class="btn ghost" style="margin-top:10px" data-go="#/statement">স্টেটমেন্ট দেখুন</button></div>`);
+  s.el.querySelector('[data-go]').onclick = () => { s.close(); location.hash = '#/statement'; };
+}
+function failMsg(e) { console.warn(e); toast(/permission|insufficient/i.test(e.message || '') ? 'অনুমতি নেই / ব্যালেন্স বদলে গেছে, আবার চেষ্টা করুন' : 'ব্যর্থ হয়েছে: ' + (e.message || ''), 'err'); }
+
+/* ---------- features ---------- */
+const FEATS = [
+  { k: 'sendMoney', t: 'সেন্ড মানি', i: 'swap', c: '#e5126f', r: '#/send' },
+  { k: 'recharge', t: 'মোবাইল রিচার্জ', i: 'phone', c: '#16a34a', r: '#/recharge' },
+  { k: 'cashOut', t: 'ক্যাশ আউট', i: 'cash', c: '#0ea5e9', r: '#/cashout' },
+  { k: 'addMoney', t: 'অ্যাড মানি', i: 'wallet', c: '#7c3aed', r: '#/deposit' },
+  { k: 'payBill', t: 'পে বিল', i: 'bulb', c: '#f59e0b', r: '#/svc/bill' },
+  { k: 'offers', t: 'স্পেশাল অফার', i: 'gift', c: '#ec4899', r: '#/offers' },
+  { k: 'partner', t: 'পার্টনার', i: 'share', c: '#4f46e5', r: '#/refer' },
+  { k: 'myUsers', t: 'মাই ইউজার', i: 'users', c: '#06b6d4', r: '#/myusers' },
+  { k: 'game', t: 'গেম টপ-আপ', i: 'game', c: '#ef4444', r: '#/svc/game', extra: 1 },
+  { k: 'giftCard', t: 'গিফট কার্ড', i: 'tag', c: '#14b8a6', r: '#/svc/gift', extra: 1 },
+  { k: 'support', t: 'সাপোর্ট', i: 'headset', c: '#f97316', r: '#/support', extra: 1 },
+  { k: 'statement', t: 'স্টেটমেন্ট', i: 'list', c: '#64748b', r: '#/statement', extra: 1 }
+];
+const featOn = k => (S.cfg.features || {})[k] !== false;
+const SVC = {
+  bill: { t: 'বিল পেমেন্ট', types: ['বিদ্যুৎ বিল', 'গ্যাস বিল', 'পানি বিল', 'ইন্টারনেট বিল', 'ডিশ/টিভি বিল', 'অন্যান্য'], acc: 'অ্যাকাউন্ট / মিটার নম্বর', sub: 'bill' },
+  game: { t: 'গেম টপ-আপ', types: ['Free Fire', 'PUBG Mobile', 'Mobile Legends', 'অন্যান্য গেম'], acc: 'প্লেয়ার ID', sub: 'game' },
+  gift: { t: 'গিফট কার্ড', types: ['Google Play', 'App Store', 'Steam', 'Netflix', 'অন্যান্য'], acc: 'ইমেইল / নম্বর (কার্ড পাঠানোর জন্য)', sub: 'gift' }
+};
+const PAY = [{ k: 'bkash', n: 'বিকাশ', c: '#e2136e', f: 'payBkash' }, { k: 'nagad', n: 'নগদ', c: '#f6921e', f: 'payNagad' }, { k: 'rocket', n: 'রকেট', c: '#8c3494', f: 'payRocket' }];
+const OPCOL = ['#0ea5e9', '#f97316', '#e11d48', '#dc2626', '#4f46e5', '#14b8a6'];
+const opColor = (op, i) => op.color || OPCOL[i % OPCOL.length];
+
+/* ---------- views ---------- */
+const nav = () => {
+  const h = location.hash || '#/';
+  const tab = (href, icon, label, on) => `<a href="${href}" class="${on ? 'on' : ''}">${ic(icon)}<span>${label}</span></a>`;
+  return `<nav class="nav">${tab('#/', 'home', 'হোম', h === '#/' || h === '')}${tab('#/statement', 'list', 'স্টেটমেন্ট', h.startsWith('#/statement'))}${tab('#/support', 'headset', 'সাপোর্ট', h.startsWith('#/support'))}${tab('#/profile', 'user', 'প্রোফাইল', h.startsWith('#/profile'))}</nav>`;
+};
+const top = (title, back = '#/') => `<div class="top"><a class="ib" href="${back}" data-back>${ic('left')}</a><h1>${esc(title)}</h1><a class="ib" href="#/support">${ic('send')}</a></div>`;
+
+function vAuth() {
+  const reg = S.authMode === 'register';
+  const refQ = new URLSearchParams(location.search).get('ref') || '';
+  return `<div class="auth"><div class="hero"><div class="logo-big">${C('logoUrl') ? `<img src="${esc(C('logoUrl'))}" alt="">` : esc(C('siteName').charAt(0))}</div><h2>${esc(C('siteName'))}</h2><p>${esc(C('tagline'))}</p></div>
+  <div class="card box"><div class="seg"><button data-act="mode" data-m="login" class="${reg ? '' : 'on'}">লগইন</button><button data-act="mode" data-m="register" class="${reg ? 'on' : ''}">রেজিস্ট্রেশন</button></div>
+  <form id="authf" autocomplete="on">
+  ${reg ? `<div class="field"><label>আপনার নাম</label><input class="inp" name="name" required placeholder="পূর্ণ নাম"></div>` : ''}
+  <div class="field"><label>মোবাইল নম্বর</label><input class="inp mono" name="phone" inputmode="numeric" maxlength="11" required placeholder="01XXXXXXXXX" autocomplete="username"></div>
+  <div class="field"><label>পাসওয়ার্ড</label><input class="inp" type="password" name="pass" minlength="6" required placeholder="কমপক্ষে ৬ অক্ষর" autocomplete="${reg ? 'new-password' : 'current-password'}"></div>
+  ${reg ? `<div class="field"><label>রেফার কোড (ঐচ্ছিক)</label><input class="inp mono" name="ref" value="${esc(refQ)}" placeholder="ABC123" style="text-transform:uppercase"></div>` : ''}
+  <button class="btn" type="submit">${reg ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}</button></form>
+  ${reg && Number(C('signupBonus')) > 0 ? `<p style="text-align:center;color:var(--ok);font-weight:600;margin:12px 0 0">🎁 রেজিস্ট্রেশনে ${tk(C('signupBonus'))} বোনাস পাবেন</p>` : ''}
+  </div></div>`;
+}
+
+function bannerList() { return S.banners.filter(isActiveWin); }
+function slideHTML(b, i) {
+  const href = '';
+  const cd = b.showTimer && b.endAt ? `<div class="cd" data-end="${esc(b.endAt)}"></div>` : '';
+  if (b.imageUrl) return `<div class="sl ${b.shine !== false ? 'shine' : ''}" data-act="banner" data-i="${i}"><img class="bg" src="${esc(b.imageUrl)}" alt="${esc(b.title || '')}">${cd}</div>`;
+  const g = `linear-gradient(135deg,${esc(b.bg1 || C('primaryColor'))},${esc(b.bg2 || C('secondaryColor'))})`;
+  return `<div class="sl tpl shine" style="background:${g}" data-act="banner" data-i="${i}"><div class="tpl-in" style="display:contents"><h3>${esc(b.title || '')}</h3><p>${esc(b.subtitle || '')}</p>${b.buttonText ? `<span class="bt">${esc(b.buttonText)}</span>` : ''}</div>${cd}</div>`;
+}
+let sliderTimer = null, cdTimer = null;
+function initSlider() {
+  clearInterval(sliderTimer); clearInterval(cdTimer);
+  const sl = $('.slider'); if (!sl) return;
+  const items = [...sl.querySelectorAll('.sl')]; const dots = [...sl.querySelectorAll('.dots i')];
+  let idx = 0, prev = -1;
+  const show = n => {
+    prev = idx; idx = (n + items.length) % items.length;
+    items.forEach((s, k) => { s.classList.toggle('on', k === idx); s.classList.toggle('prev', k === prev && k !== idx); });
+    dots.forEach((d, k) => d.classList.toggle('on', k === idx));
+  };
+  show(0);
+  if (items.length > 1) {
+    const go = () => { clearInterval(sliderTimer); sliderTimer = setInterval(() => show(idx + 1), Math.max(2000, Number(C('bannerSpeed')) || 4500)); };
+    go();
+    let x0 = 0, moved = false;
+    sl.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; moved = false; clearInterval(sliderTimer); }, { passive: true });
+    sl.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { moved = true; show(idx + (dx < 0 ? 1 : -1)); } go(); }, { passive: true });
+    dots.forEach((d, k) => d.onclick = () => { show(k); go(); });
+  }
+  const tick = () => sl.querySelectorAll('.cd').forEach(el => {
+    const ms = Date.parse(el.dataset.end) - Date.now();
+    if (!(ms > 0)) { el.innerHTML = ''; return; }
+    const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    el.innerHTML = (d ? `<i>${d}d</i>` : '') + `<i>${String(h).padStart(2, '0')}h</i><i>${String(m).padStart(2, '0')}m</i><i>${String(ss).padStart(2, '0')}s</i>`;
+  });
+  tick(); cdTimer = setInterval(tick, 1000);
+}
+
+function vHome() {
+  const me = S.me || {}; const list = FEATS.filter(f => featOn(f.k));
+  const main = list.filter(f => !f.extra), extra = list.filter(f => f.extra);
+  const fi = f => `<a class="fi" href="${f.r}"><span class="ci" style="background:color-mix(in srgb,${f.c} 14%,var(--card));color:${f.c}">${ic(f.i)}</span><span>${f.t}</span></a>`;
+  const bs = bannerList();
+  const quick = [['fb', 'Facebook', C('linkFacebook'), '#1877f2'], ['globe', 'Website', C('linkWebsite'), '#0d9488'], ['headset', 'Agent', C('linkAgent'), '#ea580c'], ['send', 'Telegram', C('linkTelegram'), '#229ed9']].filter(q => q[2]);
+  const ops = S.ops.filter(o => o.active !== false);
+  const hasCamp = S.camps.some(isActiveWin);
+  return `<div class="hero"><div class="hero-row"><a href="#/profile" class="avatar">${esc((me.name || 'U').charAt(0).toUpperCase())}</a>
+    <div><div class="hello">${esc(me.name || '...')}</div><button class="balpill" data-act="bal"><span class="ic">${ic('wallet')}</span><span id="balt">ট্যাপ করে ব্যালেন্স দেখুন</span></button></div>
+    <button class="bell" data-act="bell">${ic('bell')}${hasCamp ? '<span class="dot"></span>' : ''}</button></div></div>
+  <div class="card feat"><div class="grid4">${main.map(fi).join('')}</div>
+    ${extra.length ? `<div class="grid4" style="margin-top:16px;display:${S.moreOpen ? 'grid' : 'none'}">${extra.map(fi).join('')}</div><button class="more ${S.moreOpen ? 'open' : ''}" data-act="more">${S.moreOpen ? 'কম দেখুন' : 'আরো দেখুন'} ${ic('down')}</button>` : ''}</div>
+  ${C('noticeText') ? `<div class="notice">${ic('mega')}<div class="mq"><span>${esc(C('noticeText'))}</span></div></div>` : ''}
+  ${bs.length ? `<div class="slider anim-${esc(C('bannerAnim'))}">${bs.map(slideHTML).join('')}${bs.length > 1 ? `<div class="dots">${bs.map(() => '<i></i>').join('')}</div>` : ''}</div>` : ''}
+  ${quick.length ? `<div class="sec">কুইক ফিচারসমূহ <small>(Others)</small></div><div class="card row4">${quick.map(q => `<a class="ri" href="${esc(toLink(q[2]))}" target="_blank" rel="noopener"><span class="ci" style="background:color-mix(in srgb,${q[3]} 14%,var(--card));color:${q[3]};font-size:21px">${ic(q[0])}</span>${q[1]}</a>`).join('')}</div>` : ''}
+  ${ops.length ? `<div class="sec">অপারেটর <small>(Partners)</small></div><div class="card row4">${ops.slice(0, 8).map((o, i) => o.appLink ? `<a class="ri" href="${esc(toLink(o.appLink))}" target="_blank" rel="noopener">${logoBox(o.logo, o.name, opColor(o, i), 'ci')}My${esc((o.short || o.name).slice(0, 8))}</a>` : `<a class="ri" href="#/offers/${o.id}">${logoBox(o.logo, o.name, opColor(o, i), 'ci')}${esc(o.name)}</a>`).join('')}</div>` : ''}`;
+}
+
+function vOffers() {
+  const ops = S.ops.filter(o => o.active !== false);
+  return `${top('স্পেশাল অফার')}<div class="sub">আপনার পছন্দের অপারেটর বেছে নিন</div><div class="pull"><div class="opg">${ops.length ? ops.map((o, i) => `<a class="opc" href="#/offers/${o.id}">${logoBox(o.logo, o.name, opColor(o, i))}${esc(o.name)}</a>`).join('') : `<div class="empty" style="grid-column:1/-1">${ic('gift')}<div>এখনো কোনো অপারেটর নেই</div></div>`}</div></div>`;
+}
+const CATS = [['all', 'সকল অফার'], ['internet', 'ইন্টারনেট'], ['minute', 'মিনিট'], ['bundle', 'বান্ডেল']];
+function vOfferList(opId) {
+  const op = S.ops.find(o => o.id === opId); if (!op) return `${top('অফার', '#/offers')}<div class="empty">${ic('gift')}<div>অপারেটর পাওয়া যায়নি</div></div>`;
+  const q = S.q || (S.q = { cat: 'all', val: 'all', op: opId });
+  if (q.op !== opId) { q.cat = 'all'; q.val = 'all'; q.op = opId; }
+  const all = S.offers.filter(o => o.operatorId === opId && o.active !== false);
+  const vals = [...new Set(all.map(o => o.validityLabel).filter(Boolean))];
+  const list = all.filter(o => (q.cat === 'all' || o.category === q.cat) && (q.val === 'all' || o.validityLabel === q.val));
+  return `${top('Select Offer', '#/offers')}
+  <div class="tabs">${CATS.map(c => `<button data-act="cat" data-v="${c[0]}" class="${q.cat === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}</div>
+  <div class="chips"><button class="chip ${q.val === 'all' ? 'on' : ''}" data-act="val" data-v="all">সকল মেয়াদ</button>${vals.map(v => `<button class="chip ${q.val === v ? 'on' : ''}" data-act="val" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>
+  ${list.length ? list.map(o => `<button class="of" data-act="offer" data-id="${o.id}"><span class="lg">${op.logo ? `<img src="${esc(op.logo)}" alt="">` : esc(op.name.charAt(0))}</span><div class="tt"><b>${esc(o.title)}</b>${o.regularPrice ? `<s>${ic('star')} রেগুলার মূল্য: ${tk(o.regularPrice)}</s>` : ''}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</div><div class="pr">${tk(o.price)}${o.regularPrice > o.price ? `<small>সাশ্রয় ${tk(o.regularPrice - o.price)}</small>` : ''}</div></button>`).join('') : `<div class="empty">${ic('gift')}<div>এই ক্যাটাগরিতে কোনো অফার নেই</div></div>`}`;
+}
+function offerSheet(id) {
+  const o = S.offers.find(x => x.id === id); if (!o) return; const op = S.ops.find(x => x.id === o.operatorId) || {};
+  const cb = bestCampaign('recharge', o.price, { operatorId: o.operatorId });
+  const s = sheet(`<h3>${esc(o.title)}</h3><div style="color:var(--muted);margin-bottom:12px">${esc(op.name || '')} ${o.validityLabel ? '• ' + esc(o.validityLabel) : ''}</div>
+  ${o.note ? `<div class="info">${esc(o.note)}</div>` : ''}
+  ${cb ? `<div class="promo">${ic('gift')}<div>${esc(cb.camp.name)}: কিনলেই ${tk(cb.bonus)} ক্যাশব্যাক!</div></div>` : ''}
+  <div class="field"><label>${esc(op.name || 'মোবাইল')} নম্বর</label><input class="inp mono" id="onum" inputmode="numeric" maxlength="11" value="${esc((S.me || {}).phone || '')}"></div>
+  <div class="sum"><div><span>অফার মূল্য</span><b>${tk(o.price)}</b></div><div><span>আপনার ব্যালেন্স</span><b>${tk((S.me.balance || 0) + (S.me.bonus || 0))}</b></div><div class="t"><span>মোট পরিশোধ</span><span>${tk(o.price)}</span></div></div>
+  <button class="btn" id="obuy">অফারটি কিনুন</button>`);
+  $('#obuy', s.el).onclick = async e => {
+    const num = $('#onum', s.el).value.trim(); if (!/^01[3-9]\d{8}$/.test(num)) return toast('সঠিক মোবাইল নম্বর দিন', 'err');
+    e.target.disabled = true;
+    try { await placeOrder({ amount: o.price, data: { type: 'offer', title: o.title, operator: op.name || '', number: num, offerId: o.id } }); s.close(); successSheet('অর্ডার সফল!', 'আপনার অফারটি প্রসেসিং এ আছে। কিছুক্ষণের মধ্যে অ্যাক্টিভ হবে।'); } catch (er) { failMsg(er); e.target.disabled = false; }
+  };
+}
+
+function amtField(id, label, min, quick) {
+  return `<div class="field"><label>${label}</label><input class="inp mono" id="${id}" inputmode="decimal" placeholder="৳ ${min}+" autocomplete="off"><div class="amts">${quick.map(a => `<button type="button" data-fill="${id}" data-v="${a}">${a}</button>`).join('')}</div></div>`;
+}
+function vRecharge() {
+  const ops = S.ops.filter(o => o.active !== false); const sel = S.rop || (ops[0] && ops[0].id);
+  const m = Number(C('minRecharge'));
+  return `${top('মোবাইল রিচার্জ')}<div class="pad">
+  <div class="field"><label>অপারেটর</label><div class="chips" style="padding:0;background:none;border:0">${ops.map(o => `<button class="chip ${o.id === sel ? 'on' : ''}" data-act="rop" data-id="${o.id}">${esc(o.name)}</button>`).join('')}</div></div>
+  <div class="field"><label>মোবাইল নম্বর</label><input class="inp mono" id="rnum" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX"></div>
+  <div class="field"><label>ধরন</label><select class="inp" id="rtype"><option>প্রিপেইড</option><option>পোস্টপেইড</option></select></div>
+  ${amtField('ramt', 'রিচার্জের পরিমাণ', m, [20, 50, 100, 200, 500])}
+  <div id="rpromo"></div><button class="btn" id="rgo">রিচার্জ করুন</button></div>`;
+}
+function vSend(kind) {
+  const cash = kind === 'cash'; const mn = Number(C(cash ? 'minCash' : 'minSend'));
+  const m = S.sm || 'bkash';
+  return `${top(cash ? 'ক্যাশ আউট' : 'সেন্ড মানি')}<div class="pad">
+  <div class="info">${cash ? 'আপনার ওয়ালেট থেকে টাকা বিকাশ/নগদ/রকেটে তুলুন।' : 'যেকোনো বিকাশ/নগদ/রকেট নম্বরে টাকা পাঠান।'} এডমিন যাচাই করে পাঠিয়ে দেবে।</div>
+  <div class="pm">${PAY.map(p => `<button type="button" class="${m === p.k ? 'on' : ''}" data-act="sm" data-v="${p.k}"><i style="background:${p.c}">${p.n.charAt(0)}</i>${p.n}</button>`).join('')}<button type="button" class="${m === 'bank' ? 'on' : ''}" data-act="sm" data-v="bank"><i style="background:#475569">B</i>ব্যাংক</button></div>
+  <div class="field"><label>${cash ? 'আপনার ' : 'প্রাপকের '}${m === 'bank' ? 'অ্যাকাউন্ট নম্বর' : 'নম্বর'}</label><input class="inp mono" id="snum" inputmode="numeric" placeholder="01XXXXXXXXX"></div>
+  ${amtField('samt', 'পরিমাণ', mn, [100, 500, 1000, 2000])}
+  <div class="sum" id="ssum"><div><span>পরিমাণ</span><b>৳0</b></div><div><span>ফি</span><b>৳0</b></div><div class="t"><span>মোট কাটা হবে</span><span>৳0</span></div></div>
+  <button class="btn" id="sgo">${cash ? 'ক্যাশ আউট রিকোয়েস্ট' : 'সেন্ড মানি রিকোয়েস্ট'}</button></div>`;
+}
+const calcFee = (kind, amt) => { const p = Number(C(kind === 'cash' ? 'cashFeePercent' : 'sendFeePercent')), mn = Number(C(kind === 'cash' ? 'cashFeeMin' : 'sendFeeMin')); return Math.max(mn, Math.ceil(amt * p / 100)); };
+
+function vDeposit() {
+  const m = S.dm || (PAY.find(p => C(p.f)) || PAY[0]).k; const p = PAY.find(x => x.k === m);
+  const num = m === 'bank' ? C('payBank') : C(p.f);
+  const live = S.camps.filter(c => c.type === 'deposit' && isActiveWin(c));
+  return `${top('অ্যাড মানি')}<div class="pad">
+  ${live.map(c => `<div class="promo">${ic('gift')}<div>${esc(c.name)} — ${c.valueType === 'fixed' ? tk(c.value) : c.value + '%'} বোনাস${c.minAmount ? ' (সর্বনিম্ন ' + tk(c.minAmount) + ')' : ''}</div></div>`).join('')}
+  <div class="pm">${PAY.map(x => `<button type="button" class="${m === x.k ? 'on' : ''}" data-act="dm" data-v="${x.k}"><i style="background:${x.c}">${x.n.charAt(0)}</i>${x.n}</button>`).join('')}<button type="button" class="${m === 'bank' ? 'on' : ''}" data-act="dm" data-v="bank"><i style="background:#475569">B</i>ব্যাংক</button></div>
+  <div class="info">নিচের নম্বরে <b>${m === 'bank' ? 'ব্যাংক ট্রান্সফার' : 'Send Money'}</b> করে ট্রানজ্যাকশন আইডি দিন।
+    <div class="num"><span>${esc(num || 'এডমিন এখনো নম্বর সেট করেননি')}</span>${num ? `<button data-copy="${esc(num)}">${ic('copy')} কপি</button>` : ''}</div></div>
+  ${amtField('damt', 'টাকার পরিমাণ', Number(C('minDeposit')), [100, 500, 1000, 2000])}
+  <div id="dpromo"></div>
+  <div class="field"><label>যে নম্বর থেকে পাঠিয়েছেন</label><input class="inp mono" id="dfrom" inputmode="numeric" placeholder="01XXXXXXXXX"></div>
+  <div class="field"><label>ট্রানজ্যাকশন আইডি (TrxID)</label><input class="inp mono" id="dtrx" placeholder="8N7A6D5E4C" style="text-transform:uppercase"></div>
+  <button class="btn" id="dgo">সাবমিট করুন</button></div>`;
+}
+
+function vService(key) {
+  const sv = SVC[key]; if (!sv) return '';
+  return `${top(sv.t)}<div class="pad"><div class="field"><label>ধরন</label><select class="inp" id="vtype">${sv.types.map(t => `<option>${esc(t)}</option>`).join('')}</select></div>
+  <div class="field"><label>${sv.acc}</label><input class="inp mono" id="vacc"></div>
+  ${amtField('vamt', 'টাকার পরিমাণ', 10, [100, 200, 500, 1000])}
+  <div class="field"><label>নোট (ঐচ্ছিক)</label><textarea class="inp" id="vnote" rows="2"></textarea></div>
+  <button class="btn" id="vgo">রিকোয়েস্ট পাঠান</button></div>`;
+}
+
+function txItems() {
+  const a = [];
+  S.orders.forEach(o => a.push({ t: tsMs(o.createdAt), icon: ({ offer: 'gift', recharge: 'phone', sendmoney: 'swap', cashout: 'cash', service: 'bulb' })[o.type] || 'zap', col: '#e5126f', title: o.title || ({ recharge: 'মোবাইল রিচার্জ', sendmoney: 'সেন্ড মানি', cashout: 'ক্যাশ আউট' })[o.type] || 'অর্ডার', sub: [o.number, o.method].filter(Boolean).join(' • '), amt: -o.total, st: o.status, ts: o.createdAt }));
+  S.deposits.forEach(d => a.push({ t: tsMs(d.createdAt), icon: 'wallet', col: '#7c3aed', title: 'অ্যাড মানি', sub: [d.method, d.trxId].filter(Boolean).join(' • '), amt: d.amount, st: d.status, ts: d.createdAt }));
+  S.ledger.forEach(l => a.push({ t: tsMs(l.createdAt), icon: l.amount >= 0 ? 'gift' : 'out', col: '#16a34a', title: l.note || 'অ্যাডজাস্টমেন্ট', sub: ({ bonus: 'বোনাস', refund: 'রিফান্ড', referral: 'রেফারেল কমিশন', adjust: 'এডমিন অ্যাডজাস্ট', cashback: 'ক্যাশব্যাক' })[l.type] || '', amt: l.amount, st: 'done', ts: l.createdAt }));
+  return a.sort((x, y) => y.t - x.t);
+}
+function vStatement() {
+  const a = txItems();
+  return `${top('স্টেটমেন্ট')}${a.length ? a.map(x => `<div class="tx"><div class="ti" style="background:color-mix(in srgb,${x.col} 13%,var(--card));color:${x.col}">${ic(x.icon)}</div><div class="tm"><b>${esc(x.title)}${x.st !== 'done' ? `<span class="st ${x.st}">${stBn(x.st)}</span>` : ''}</b><small>${esc(x.sub)} ${x.sub ? '•' : ''} ${fmtDate(x.ts)}</small></div><div class="ta ${x.amt >= 0 ? 'pos' : 'neg'}">${x.amt >= 0 ? '+' : '-'}${tk(Math.abs(x.amt))}</div></div>`).join('') : `<div class="empty">${ic('list')}<div>কোনো লেনদেন নেই</div></div>`}`;
+}
+function vSupport() {
+  const rows = [['headset', 'WhatsApp', C('linkWhatsapp'), '#16a34a'], ['send', 'Telegram', C('linkTelegram'), '#229ed9'], ['fb', 'Facebook', C('linkFacebook'), '#1877f2'], ['phone', 'কল করুন ' + (C('supportPhone') || ''), C('supportPhone') ? 'tel:' + C('supportPhone') : '', '#f97316'], ['globe', 'Website', C('linkWebsite'), '#0d9488']].filter(r => r[2]);
+  return `${top('সাপোর্ট')}<div class="pad"><div class="card pad" style="text-align:center;margin-bottom:16px"><div style="font-size:42px;color:var(--p)">${ic('headset')}</div><h3 style="margin:6px 0 4px">কীভাবে সাহায্য করতে পারি?</h3><div style="color:var(--muted)">${esc(C('supportText'))}</div></div>
+  <div class="card menu">${rows.length ? rows.map(r => `<a class="mi" href="${esc(r[0] === 'phone' ? r[2] : toLink(r[2]))}" target="_blank" rel="noopener"><span class="ci" style="background:color-mix(in srgb,${r[3]} 14%,var(--card));color:${r[3]}">${ic(r[0])}</span>${esc(r[1])}${ic('right')}</a>`).join('') : `<div class="empty">এডমিন এখনো সাপোর্ট লিংক সেট করেননি</div>`}</div></div>${nav()}`;
+}
+function vRefer() {
+  const me = S.me || {}; const link = location.origin + location.pathname + '?ref=' + me.refCode;
+  const earn = S.ledger.filter(l => l.type === 'referral').reduce((s, l) => s + l.amount, 0);
+  return `${top('পার্টনার / রেফার')}<div class="pad" style="padding-left:0;padding-right:0"><div class="refcode"><div>বন্ধুকে ইনভাইট করুন, আর্ন করুন</div><div class="code">${esc(me.refCode || '')}</div><div class="btns"><button data-copy="${esc(me.refCode || '')}">${ic('copy')} কোড কপি</button><button data-copy="${esc(link)}">${ic('share')} লিংক কপি</button></div></div>
+  <div class="statbox"><div class="card"><b>${S.refs.length}</b><span>মোট রেফার</span></div><div class="card"><b>${tk(earn)}</b><span>মোট কমিশন</span></div></div>
+  <div class="info" style="margin:0 16px">আপনার রেফার করা ইউজার প্রতিবার রিচার্জ/অফার কিনলে আপনি <b>${C('refCommissionPercent')}%</b> কমিশন পাবেন (ওয়ালেটে জমা হবে)।</div></div>`;
+}
+function vMyUsers() {
+  return `${top('মাই ইউজার')}${S.refs.length ? S.refs.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).map(r => `<div class="tx"><div class="ti" style="background:color-mix(in srgb,#06b6d4 14%,var(--card));color:#06b6d4">${ic('user')}</div><div class="tm"><b>${esc(r.name)}</b><small>${esc(r.phone)} • ${fmtDate(r.createdAt)}</small></div></div>`).join('') : `<div class="empty">${ic('users')}<div>এখনো কেউ আপনার কোডে জয়েন করেনি</div><a class="btn" href="#/refer" style="display:block;margin:16px auto 0;max-width:220px;text-align:center">রেফার কোড দেখুন</a></div>`}`;
+}
+function vProfile() {
+  const me = S.me || {};
+  return `<div class="hero" style="padding-bottom:70px;text-align:center"><div class="avatar" style="margin:0 auto 10px;width:76px;height:76px;font-size:30px;position:relative;z-index:1">${esc((me.name || 'U').charAt(0).toUpperCase())}</div><div class="hello" style="max-width:none;position:relative;z-index:1">${esc(me.name || '')}</div><div class="mono" style="opacity:.9;position:relative;z-index:1">${esc(me.phone || '')}</div></div>
+  <div class="statbox" style="margin-top:-44px;position:relative;z-index:2"><div class="card"><b>${tk(me.balance)}</b><span>মেইন ব্যালেন্স</span></div><div class="card"><b>${tk(me.bonus)}</b><span>বোনাস ওয়ালেট</span></div></div>
+  <div class="card menu"><button class="mi" data-act="editname"><span class="ci" style="background:color-mix(in srgb,#4f46e5 14%,var(--card));color:#4f46e5">${ic('edit')}</span><div>নাম পরিবর্তন<small>${esc(me.name || '')}</small></div>${ic('right')}</button>
+  <button class="mi" data-act="chpass"><span class="ci" style="background:color-mix(in srgb,#f59e0b 14%,var(--card));color:#f59e0b">${ic('lock')}</span>পাসওয়ার্ড পরিবর্তন${ic('right')}</button>
+  <a class="mi" href="#/refer"><span class="ci" style="background:color-mix(in srgb,#16a34a 14%,var(--card));color:#16a34a">${ic('share')}</span><div>রেফার কোড<small class="mono">${esc(me.refCode || '')}</small></div>${ic('right')}</a>
+  <div class="mi" style="cursor:pointer" data-act="theme"><span class="ci" style="background:color-mix(in srgb,#64748b 14%,var(--card));color:#64748b">${ic('moon')}</span>ডার্ক মোড<span class="sw ${S.theme === 'dark' ? 'on' : ''}" style="margin-left:auto"><i></i></span></div>
+  <button class="mi" data-act="logout" style="color:var(--bad)"><span class="ci" style="background:#fee2e2;color:#ef4444">${ic('out')}</span>লগআউট</button></div>
+  <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:18px">${esc(C('siteName'))}</p>${nav()}`;
+}
+
+/* ---------- router ---------- */
+function route() {
+  const h = (location.hash || '#/').replace(/^#/, ''); const seg = h.split('/').filter(Boolean);
+  const r = seg[0] || '';
+  if (r === '') return [vHome(), 1];
+  if (r === 'offers') return [seg[1] ? vOfferList(seg[1]) : vOffers(), 0];
+  if (r === 'recharge') return [vRecharge(), 0];
+  if (r === 'send') return [vSend('send'), 0];
+  if (r === 'cashout') return [vSend('cash'), 0];
+  if (r === 'deposit') return [vDeposit(), 0];
+  if (r === 'svc') return [vService(seg[1]), 0];
+  if (r === 'statement') return [vStatement(), 1];
+  if (r === 'support') return [vSupport(), 0];
+  if (r === 'refer') return [vRefer(), 0];
+  if (r === 'myusers') return [vMyUsers(), 0];
+  if (r === 'profile') return [vProfile(), 0];
+  return [vHome(), 1];
+}
+let rq = 0;
+function rerender(force) { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => render(force)); }
+function render(force) {
+  const root = $('#app'); if (!root) return;
+  applyBrand();
+  const a = document.activeElement;
+  if (!force && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && root.contains(a)) { updateBal(); return; }
+  if (!isConfigured) { root.innerHTML = `<div class="mnt"><div><div style="font-size:56px;color:var(--p)">${ic('wrench')}</div><h2>Firebase কনফিগ বাকি</h2><p style="color:var(--muted)">থিমের <b>FIREBASE_CONFIG</b> অংশে আপনার Firebase প্রজেক্টের তথ্য বসান।</p></div></div>`; return; }
+  if (!S.ready.auth || !S.ready.cfg) { root.innerHTML = `<div class="hero" style="padding-bottom:60px"><div class="sk" style="height:58px;width:70%"></div></div><div class="card" style="margin:-40px 16px 0;padding:18px"><div class="sk" style="height:110px"></div></div><div class="sk" style="height:120px;margin:16px"></div>`; return; }
+  if (C('maintenance') === true || C('maintenance') === 'true') { root.innerHTML = `<div class="mnt"><div><div style="font-size:56px;color:var(--p)">${ic('wrench')}</div><h2>মেইনটেন্যান্স মোড</h2><p style="color:var(--muted)">${esc(C('maintenanceMsg'))}</p></div></div>`; return; }
+  if (!S.uid) { root.innerHTML = vAuth(); bindForms(); return; }
+  if (!S.me) { root.innerHTML = `<div class="sk" style="height:200px;margin:16px"></div>`; return; }
+  const scrollY = window.scrollY; const [html, withNav] = route();
+  root.innerHTML = `<div id="view">${html}</div>${withNav && !html.includes('class="nav"') ? nav() : ''}`;
+  if (force !== 'keep') window.scrollTo(0, scrollY);
+  initSlider(); updateBal(); bindForms();
+}
+function updateBal() {
+  const el = $('#balt'); if (!el) return;
+  el.textContent = S.showBal ? tk((S.me.balance || 0)) + (S.me.bonus ? ' + ' + tk(S.me.bonus) + ' বোনাস' : '') : 'ট্যাপ করে ব্যালেন্স দেখুন';
+}
+window.addEventListener('hashchange', () => { render('keep'); window.scrollTo(0, 0); });
+
+/* ---------- form bindings (after render) ---------- */
+function bindForms() {
+  const r = $('#rgo');
+  if (r) {
+    const upd = () => { const a = Number($('#ramt').value) || 0; const op = S.rop || (S.ops[0] || {}).id; const cb = bestCampaign('recharge', a, { operatorId: op }); $('#rpromo').innerHTML = cb ? `<div class="promo">${ic('gift')}<div>${esc(cb.camp.name)}: ${tk(cb.bonus)} ক্যাশব্যাক পাবেন</div></div>` : ''; };
+    $('#ramt').addEventListener('input', upd);
+    r.onclick = async () => {
+      const num = $('#rnum').value.trim(), amt = Number($('#ramt').value), op = S.ops.find(o => o.id === (S.rop || (S.ops[0] || {}).id));
+      if (!/^01[3-9]\d{8}$/.test(num)) return toast('সঠিক মোবাইল নম্বর দিন', 'err');
+      if (!(amt >= Number(C('minRecharge')))) return toast('সর্বনিম্ন রিচার্জ ' + tk(C('minRecharge')), 'err');
+      r.disabled = true;
+      try { await placeOrder({ amount: amt, data: { type: 'recharge', title: (op ? op.name + ' ' : '') + 'রিচার্জ', operator: op ? op.name : '', number: num, sub: $('#rtype').value } }); successSheet('রিচার্জ রিকোয়েস্ট সফল!', tk(amt) + ' রিচার্জ প্রসেসিং এ আছে।'); location.hash = '#/'; } catch (e) { failMsg(e); } r.disabled = false;
+    };
+  }
+  const s = $('#sgo');
+  if (s) {
+    const cash = location.hash.startsWith('#/cashout'); const kind = cash ? 'cash' : 'send';
+    const upd = () => { const a = Number($('#samt').value) || 0, f = a ? calcFee(kind, a) : 0; $('#ssum').innerHTML = `<div><span>পরিমাণ</span><b>${tk(a)}</b></div><div><span>ফি</span><b>${tk(f)}</b></div><div class="t"><span>মোট কাটা হবে</span><span>${tk(a + f)}</span></div>`; };
+    $('#samt').addEventListener('input', upd);
+    s.onclick = async () => {
+      const num = $('#snum').value.trim(), amt = Number($('#samt').value), m = S.sm || 'bkash';
+      if (!/^\d{8,16}$/.test(num)) return toast('সঠিক নম্বর দিন', 'err');
+      if (!(amt >= Number(C(cash ? 'minCash' : 'minSend')))) return toast('সর্বনিম্ন ' + tk(C(cash ? 'minCash' : 'minSend')), 'err');
+      s.disabled = true; const fee = calcFee(kind, amt);
+      try { await placeOrder({ amount: amt, fee, data: { type: cash ? 'cashout' : 'sendmoney', title: (cash ? 'ক্যাশ আউট' : 'সেন্ড মানি') + ' (' + m + ')', number: num, method: m } }); successSheet('রিকোয়েস্ট জমা হয়েছে', 'এডমিন যাচাই করে দ্রুত প্রসেস করবে।'); location.hash = '#/'; } catch (e) { failMsg(e); } s.disabled = false;
+    };
+  }
+  const d = $('#dgo');
+  if (d) {
+    const upd = () => { const a = Number($('#damt').value) || 0; const cb = bestCampaign('deposit', a, { method: S.dm || (PAY.find(p => C(p.f)) || PAY[0]).k }); $('#dpromo').innerHTML = cb ? `<div class="promo">${ic('gift')}<div>এখন অ্যাড করলে ${tk(cb.bonus)} বোনাস পাবেন! (${esc(cb.camp.name)})</div></div>` : ''; };
+    $('#damt').addEventListener('input', upd);
+    d.onclick = async () => {
+      const amt = Number($('#damt').value), from = $('#dfrom').value.trim(), trx = $('#dtrx').value.trim().toUpperCase(), m = S.dm || (PAY.find(p => C(p.f)) || PAY[0]).k;
+      if (!(amt >= Number(C('minDeposit')))) return toast('সর্বনিম্ন অ্যাড মানি ' + tk(C('minDeposit')), 'err');
+      if (!/^\d{8,16}$/.test(from)) return toast('যে নম্বর থেকে পাঠিয়েছেন সেটি দিন', 'err');
+      if (trx.length < 6) return toast('ট্রানজ্যাকশন আইডি দিন', 'err');
+      d.disabled = true;
+      try { await setDoc(doc(collection(db, 'deposits')), { uid: S.uid, amount: amt, method: m, from, trxId: trx, status: 'pending', createdAt: serverTimestamp() }); successSheet('অ্যাড মানি রিকোয়েস্ট জমা', 'যাচাই শেষে ব্যালেন্সে টাকা যোগ হবে।'); location.hash = '#/'; } catch (e) { failMsg(e); } d.disabled = false;
+    };
+  }
+  const v = $('#vgo');
+  if (v) {
+    const key = location.hash.split('/')[2]; const sv = SVC[key];
+    v.onclick = async () => {
+      const amt = Number($('#vamt').value), acc = $('#vacc').value.trim();
+      if (!acc) return toast('অ্যাকাউন্ট/আইডি দিন', 'err'); if (!(amt >= 10)) return toast('সঠিক পরিমাণ দিন', 'err');
+      v.disabled = true;
+      try { await placeOrder({ amount: amt, data: { type: 'service', sub: sv.sub, title: sv.t + ' - ' + $('#vtype').value, number: acc, note: $('#vnote').value.trim().slice(0, 200) } }); successSheet('রিকোয়েস্ট সফল', 'আপনার রিকোয়েস্ট প্রসেসিং এ আছে।'); location.hash = '#/'; } catch (e) { failMsg(e); } v.disabled = false;
+    };
+  }
+  const f = $('#authf');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const fd = new FormData(f); const phone = String(fd.get('phone')).trim(), pass = String(fd.get('pass'));
+    if (!/^01[3-9]\d{8}$/.test(phone)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)', 'err');
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    try {
+      if (S.authMode === 'register') {
+        S.pendingReg = { name: String(fd.get('name')).trim() || 'ইউজার', refBy: String(fd.get('ref') || '').trim().toUpperCase() };
+        await createUserWithEmailAndPassword(auth, phone + EMAIL_DOMAIN, pass);
+      } else await signInWithEmailAndPassword(auth, phone + EMAIL_DOMAIN, pass);
+    } catch (er) {
+      const m = er.code || '';
+      toast(/email-already/.test(m) ? 'এই নম্বরে অ্যাকাউন্ট আছে, লগইন করুন' : /invalid-credential|wrong-password|user-not-found/.test(m) ? 'নম্বর বা পাসওয়ার্ড ভুল' : /weak/.test(m) ? 'পাসওয়ার্ড আরও শক্ত দিন' : /too-many/.test(m) ? 'অনেকবার চেষ্টা করেছেন, কিছুক্ষণ পর আবার' : 'ব্যর্থ: ' + (er.message || m), 'err');
+      btn.disabled = false;
+    }
+  };
+}
+
+/* ---------- global click handling ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-copy],[data-fill]'); if (!t) return;
+  if (t.dataset.copy) return copyText(t.dataset.copy);
+  if (t.dataset.fill) { const i = $('#' + t.dataset.fill); i.value = t.dataset.v; i.dispatchEvent(new Event('input')); return; }
+  const a = t.dataset.act;
+  if (a === 'mode') { S.authMode = t.dataset.m; render(true); }
+  else if (a === 'more') { S.moreOpen = !S.moreOpen; render(true); }
+  else if (a === 'bal') { S.showBal = !S.showBal; updateBal(); }
+  else if (a === 'bell') {
+    const lv = S.camps.filter(isActiveWin);
+    sheet(`<h3>নোটিফিকেশন</h3>${C('noticeText') ? `<div class="info" style="margin-top:10px">${esc(C('noticeText'))}</div>` : ''}${lv.length ? lv.map(c => `<div class="promo">${ic('gift')}<div>${esc(c.name)}<div style="font-weight:400;font-size:12.5px">${c.type === 'deposit' ? 'অ্যাড মানি' : 'রিচার্জ'} এ ${c.valueType === 'fixed' ? tk(c.value) : c.value + '%'} বোনাস</div></div></div>`).join('') : '<div class="empty" style="padding:30px">নতুন কোনো নোটিফিকেশন নেই</div>'}<button class="btn" data-close style="margin-top:6px">বন্ধ করুন</button>`);
+  }
+  else if (a === 'banner') {
+    const b = bannerList()[Number(t.dataset.i)]; if (!b) return;
+    const v = b.linkValue || ''; const lt = b.linkType || 'none';
+    if (lt === 'operator' && v) location.hash = '#/offers/' + v; else if (lt === 'offers') location.hash = '#/offers'; else if (lt === 'deposit') location.hash = '#/deposit'; else if (lt === 'refer') location.hash = '#/refer'; else if (lt === 'recharge') location.hash = '#/recharge'; else if (lt === 'url' && v) window.open(toLink(v), '_blank');
+  }
+  else if (a === 'cat') { S.q.cat = t.dataset.v; render('keep'); }
+  else if (a === 'val') { S.q.val = t.dataset.v; render('keep'); }
+  else if (a === 'offer') offerSheet(t.dataset.id);
+  else if (a === 'rop') { S.rop = t.dataset.id; render('keep'); }
+  else if (a === 'sm') { S.sm = t.dataset.v; render('keep'); }
+  else if (a === 'dm') { S.dm = t.dataset.v; render('keep'); }
+  else if (a === 'theme') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('theme', S.theme); } catch (x) { } render('keep'); }
+  else if (a === 'logout') { signOut(auth); }
+  else if (a === 'editname') {
+    const s = sheet(`<h3>নাম পরিবর্তন</h3><div class="field" style="margin-top:12px"><input class="inp" id="nn" value="${esc(S.me.name)}"></div><button class="btn" id="ns">সেভ করুন</button>`);
+    $('#ns', s.el).onclick = async () => { const n = $('#nn', s.el).value.trim(); if (!n) return; try { await updateDoc(doc(db, 'users', S.uid), { name: n }); s.close(); toast('নাম আপডেট হয়েছে', 'ok'); } catch (er) { failMsg(er); } };
+  }
+  else if (a === 'chpass') {
+    const s = sheet(`<h3>পাসওয়ার্ড পরিবর্তন</h3><div class="field" style="margin-top:12px"><label>বর্তমান পাসওয়ার্ড</label><input class="inp" type="password" id="p0"></div><div class="field"><label>নতুন পাসওয়ার্ড</label><input class="inp" type="password" id="p1" minlength="6"></div><button class="btn" id="ps">পরিবর্তন করুন</button>`);
+    $('#ps', s.el).onclick = async () => { try { const u = auth.currentUser; await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, $('#p0', s.el).value)); await updatePassword(u, $('#p1', s.el).value); s.close(); toast('পাসওয়ার্ড বদলেছে', 'ok'); } catch (er) { toast('বর্তমান পাসওয়ার্ড ভুল বা নতুনটি ছোট', 'err'); } };
+  }
+});
+
+/* ---------- boot ---------- */
+applyBrand(); render(true);
+if (isConfigured) {
+  subPublic();
+  onAuthStateChanged(auth, async u => {
+    unsubs.splice(0).forEach(f => f()); S.me = null; S.orders = []; S.deposits = []; S.ledger = []; S.refs = []; S._refSub = null;
+    S.uid = u ? u.uid : null; S.ready.auth = true;
+    if (u) {
+      try {
+        const snap = await getDoc(doc(db, 'users', u.uid));
+        if (!snap.exists()) await ensureUserDoc(S.pendingReg || {});
+      } catch (e) { console.warn(e.message); }
+      S.pendingReg = null; subUser(u.uid);
+      const t = setInterval(() => { if (S.me) { subRefs(); clearInterval(t); } }, 400);
+      if (!location.hash) location.hash = '#/';
+    }
+    render(true);
+  });
+} else { S.ready.auth = S.ready.cfg = true; render(true); }
+</script>
+</body>
+</html>
