@@ -69,7 +69,7 @@
     padding: 0;
     background-color: var(--body-bg);
     color: var(--text-primary);
-    font-family: var(--font-hind), var(--font-poppins), system-ui, sans-serif;
+    font-family: var(--font-noto-bengali), var(--font-poppins), system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -89,7 +89,7 @@
 }
 
 .font-num {
-  font-family: var(--font-poppins), var(--font-hind), system-ui, sans-serif;
+  font-family: var(--font-poppins), var(--font-noto-bengali), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 

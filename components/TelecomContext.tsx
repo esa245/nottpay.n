@@ -110,6 +110,46 @@ function writeLangPref(next: AppLang) {
   langListeners.forEach((l) => l());
 }
 
+export type AppCurrency = 'BDT' | 'USD';
+
+const currencyListeners = new Set<() => void>();
+function subscribeCurrency(listener: () => void) {
+  currencyListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === 'nottpay_currency') listener();
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onStorage);
+  }
+  return () => {
+    currencyListeners.delete(listener);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+function getCurrencySnapshot(): AppCurrency {
+  if (typeof window === 'undefined') return 'BDT';
+  try {
+    const saved = localStorage.getItem('nottpay_currency');
+    if (saved === 'USD' || saved === 'BDT') return saved;
+  } catch {
+    // ignore
+  }
+  return 'BDT';
+}
+function getCurrencyServerSnapshot(): AppCurrency {
+  return 'BDT';
+}
+function writeCurrencyPref(next: AppCurrency) {
+  try {
+    localStorage.setItem('nottpay_currency', next);
+  } catch {
+    // ignore
+  }
+  currencyListeners.forEach((l) => l());
+}
+
 export function buildP2pChatId(uidA: string, uidB: string): string {
   return [uidA, uidB].sort().join('_');
 }
@@ -221,6 +261,10 @@ interface TelecomContextValue {
   lang: AppLang;
   setLang: (next: AppLang) => void;
   toggleLang: () => void;
+  currency: AppCurrency;
+  setCurrency: (next: AppCurrency) => void;
+  toggleCurrency: () => void;
+  formatCurr: (n: number | string | undefined | null) => string;
   tr: (bn: string, en: string) => string;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
@@ -234,6 +278,10 @@ interface TelecomContextValue {
   setSuccessModal: (data: SuccessModalData | null) => void;
   qrModalOpen: boolean;
   setQrModalOpen: (open: boolean) => void;
+  adminPassModalOpen: boolean;
+  setAdminPassModalOpen: (open: boolean) => void;
+  handleProfileAvatarClick: () => void;
+  verifyAdminPassword: (pass: string) => boolean;
   prefillNumber: string;
   setPrefillNumber: (num: string) => void;
   placeOrder: (payload: PlaceOrderPayload) => Promise<string | null>;
@@ -393,6 +441,10 @@ export function TelecomProvider({
 
   const [authReady, setAuthReady] = useState(false);
   const [cfgReady, setCfgReady] = useState(true);
+  const [adminPassModalOpen, setAdminPassModalOpen] = useState(false);
+  const profileClickCountRef = useRef(0);
+  const profileClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
@@ -445,6 +497,32 @@ export function TelecomProvider({
   const toggleLang = useCallback(() => {
     writeLangPref(getLangSnapshot() === 'en' ? 'bn' : 'en');
   }, []);
+
+  const currency = useSyncExternalStore(
+    subscribeCurrency,
+    getCurrencySnapshot,
+    getCurrencyServerSnapshot
+  );
+
+  const setCurrency = useCallback((next: AppCurrency) => {
+    writeCurrencyPref(next);
+  }, []);
+
+  const toggleCurrency = useCallback(() => {
+    writeCurrencyPref(currency === 'BDT' ? 'USD' : 'BDT');
+  }, [currency]);
+
+  const formatCurr = useCallback(
+    (n: number | string | undefined | null): string => {
+      const num = Number(n) || 0;
+      if (currency === 'USD') {
+        const usd = num / 120;
+        return '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      return '৳' + num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    },
+    [currency]
+  );
 
   const tr = useCallback((bn: string, en: string) => (lang === 'bn' ? bn : en), [lang]);
 
@@ -2798,6 +2876,53 @@ export function TelecomProvider({
     [toast, tr]
   );
 
+  const handleProfileAvatarClick = useCallback(() => {
+    if (profileClickTimerRef.current) {
+      clearTimeout(profileClickTimerRef.current);
+    }
+    profileClickCountRef.current += 1;
+    const count = profileClickCountRef.current;
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(count >= 5 ? [70, 50, 70] : 30);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (count >= 5) {
+      profileClickCountRef.current = 0;
+      setAdminPassModalOpen(true);
+      return;
+    }
+
+    if (count === 3) {
+      toast(tr('এডমিন মোড: আর ২ টি ক্লিক করুন', 'Admin Mode: 2 more clicks'));
+    } else if (count === 4) {
+      toast(tr('এডমিন মোড: আর ১ টি ক্লিক করুন', 'Admin Mode: 1 more click'));
+    }
+
+    profileClickTimerRef.current = setTimeout(() => {
+      profileClickCountRef.current = 0;
+    }, 4000);
+  }, [toast, tr]);
+
+  const verifyAdminPassword = useCallback(
+    (password: string): boolean => {
+      const clean = password.trim();
+      if (clean === 'Mdesa1111') {
+        setAdminPassModalOpen(false);
+        navigate('#/admin');
+        toast(tr('এডমিন প্যানেলে স্বাগতম!', 'Welcome to Admin Panel!'), 'ok');
+        return true;
+      }
+      toast(tr('ভুল পাসওয়ার্ড! সঠিক পাসওয়ার্ড দিন', 'Incorrect password! Please try again'), 'err');
+      return false;
+    },
+    [navigate, toast, tr]
+  );
+
   const route = useMemo(() => parseHashToRoute(hash), [hash]);
 
   const value: TelecomContextValue = {
@@ -2842,6 +2967,10 @@ export function TelecomProvider({
     lang,
     setLang,
     toggleLang,
+    currency,
+    setCurrency,
+    toggleCurrency,
+    formatCurr,
     tr,
     theme,
     toggleTheme,
@@ -2855,6 +2984,10 @@ export function TelecomProvider({
     setSuccessModal,
     qrModalOpen,
     setQrModalOpen,
+    adminPassModalOpen,
+    setAdminPassModalOpen,
+    handleProfileAvatarClick,
+    verifyAdminPassword,
     prefillNumber,
     setPrefillNumber,
     placeOrder,

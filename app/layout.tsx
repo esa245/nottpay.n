@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Hind_Siliguri, Poppins } from 'next/font/google';
+import { Noto_Sans_Bengali, Poppins } from 'next/font/google';
 import './globals.css';
 
-const hindSiliguri = Hind_Siliguri({
+const notoBengali = Noto_Sans_Bengali({
   subsets: ['bengali', 'latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-hind',
+  variable: '--font-noto-bengali',
   display: 'swap',
 });
 
@@ -49,14 +49,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
   themeColor: '#3500B8',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${hindSiliguri.variable} ${poppins.variable}`}>
-      <body suppressHydrationWarning className="min-h-screen antialiased selection:bg-[var(--p)] selection:text-white">
+    <html lang="en" className={`${notoBengali.variable} ${poppins.variable}`}>
+      <body suppressHydrationWarning className="min-h-screen antialiased selection:bg-[var(--p)] selection:text-white select-none">
         {children}
       </body>
     </html>

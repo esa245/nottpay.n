@@ -1,6 +1,5 @@
-const CACHE_NAME = 'nottpay-pwa-v1';
+const CACHE_NAME = 'nottpay-pwa-v2';
 const PRECACHE_URLS = [
-  '/',
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -29,6 +28,7 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
+      .catch(() => undefined)
   );
 });
 
@@ -38,11 +38,17 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.includes('webpack-hmr')) {
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/') ||
+    url.pathname.includes('webpack') ||
+    url.pathname.includes('hot-update') ||
+    url.searchParams.has('_rsc')
+  ) {
     return;
   }
 
-  // Network-first with cache fallback for pages & static shell
+  // Network-first with safe cache fallback for top-level pages & static PWA assets
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -55,8 +61,14 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req).then((cached) => cached || caches.match('/'))
-      )
+      .catch(async () => {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        if (req.mode === 'navigate') {
+          const shell = await caches.match('/');
+          if (shell) return shell;
+        }
+        return new Response('', { status: 504, statusText: 'Offline' });
+      })
   );
 });

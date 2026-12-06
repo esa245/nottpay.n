@@ -168,7 +168,6 @@ function DesktopSidebar() {
     { label: tr('পার্টনার / রেফার', 'Partner & Refer'), href: '#/refer', Icon: Share2, active: page === 'refer' },
     { label: tr('সাপোর্ট', 'Support'), href: '#/support', Icon: Headset, active: page === 'support' },
     { label: tr('প্রোফাইল', 'Profile'), href: '#/profile', Icon: User, active: page === 'profile' },
-    { label: tr('এডমিন প্যানেল', 'Admin Panel'), href: '#/admin', Icon: Shield, active: page === 'admin' },
   ];
 
   return (

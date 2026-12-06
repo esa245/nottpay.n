@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
@@ -106,6 +106,10 @@ export function HomeView() {
     requestBrowserNotifs,
     notifSoundEnabled,
     toggleNotifSound,
+    currency,
+    toggleCurrency,
+    formatCurr,
+    handleProfileAvatarClick,
   } = useTelecom();
   const [showBal, setShowBal] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -115,6 +119,18 @@ export function HomeView() {
   const [addressInput, setAddressInput] = useState('');
   const [shopInput, setShopInput] = useState('');
   const [upgrading, setUpgrading] = useState(false);
+  const homeAvatarTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const onHomeAvatarPress = () => {
+    handleProfileAvatarClick();
+    if (homeAvatarTapTimerRef.current) {
+      clearTimeout(homeAvatarTapTimerRef.current);
+      homeAvatarTapTimerRef.current = null;
+    }
+    homeAvatarTapTimerRef.current = setTimeout(() => {
+      navigate('#/profile');
+    }, 400);
+  };
 
   const isAgent = isAgentUser(me);
   const isPending = isAgentPending(me);
@@ -195,85 +211,101 @@ export function HomeView() {
           style={{ background: 'var(--neon-green)' }}
         />
 
-        <div className="relative z-10 flex items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('#/profile')}
-            aria-label={tr('প্রোফাইল', 'Profile')}
-            className="h-14 w-14 shrink-0 rounded-full bg-white text-[var(--primary)] font-bold text-xl flex items-center justify-center border-[3px] border-[var(--neon-green)]/80 shadow-md transition-transform active:scale-95"
-          >
-            {(me?.name || 'U').charAt(0).toUpperCase()}
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-num font-semibold text-base sm:text-lg truncate">
-                {me?.name || '...'}
-              </span>
-              {isAgent && (
-                <span className="bonus-card inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0 shadow-xs">
-                  <BadgeCheck className="h-3 w-3" />
-                  <span>{tr('এজেন্ট', 'Agent')}</span>
-                </span>
-              )}
-              {isPending && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/20 text-white px-2 py-0.5 text-[10px] font-bold shrink-0">
-                  <Clock className="h-3 w-3" />
-                  <span>{tr('এজেন্ট পেন্ডিং', 'Pending Agent')}</span>
-                </span>
-              )}
-            </div>
-            {isAgent && me?.shopName && (
-              <div className="text-[11px] text-white/85 truncate">{me.shopName}</div>
-            )}
+        <div className="relative z-10 space-y-3">
+          {/* Top-most Row: Currency, Language, Notifications (Placed higher up) */}
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowBal((prev) => !prev)}
-              className="mt-1 inline-flex items-center gap-2 rounded-full bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95"
+              onClick={toggleCurrency}
+              aria-label="Switch Currency"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
             >
-              <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
-                style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-              >
-                <Wallet className="h-3.5 w-3.5" />
-              </span>
-              <span className="font-num whitespace-nowrap">
-                {showBal
-                  ? `${formatTk(me?.balance || 0)}${
-                      me?.bonus ? ` + ${formatTk(me.bonus)} ${tr('বোনাস', 'Bonus')}` : ''
-                    }`
-                  : tr('ট্যাপ করে ব্যালেন্স দেখুন', 'Tap for Balance')}
-              </span>
+              <span className="font-num text-[var(--neon-green)]">{currency === 'BDT' ? '৳' : '$'}</span>
+              <span className="font-num">{currency}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label="Switch Language"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--neon-green)]" />
+              <span className="font-num">{lang === 'en' ? 'বাং' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label={tr('নোটিফিকেশন', 'Notifications')}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/95 text-[var(--primary)] shadow-md transition-transform active:scale-95"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotifCount + unreadP2pChatCount > 0 ? (
+                <span className="font-num absolute -top-1 -right-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                  {unreadNotifCount || unreadP2pChatCount}
+                </span>
+              ) : (
+                liveCamps.length > 0 && (
+                  <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-[var(--neon-green)] ring-2 ring-white" />
+                )
+              )}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleLang}
-            aria-label="Switch Language"
-            className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
-          >
-            <Globe className="h-3.5 w-3.5 text-[var(--neon-green)]" />
-            <span className="font-num">{lang === 'en' ? 'বাং' : 'EN'}</span>
-          </button>
+          {/* Profile & Balance Row */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onHomeAvatarPress}
+              aria-label={tr('প্রোফাইল', 'Profile')}
+              className="h-14 w-14 shrink-0 rounded-full bg-white text-[var(--primary)] font-bold text-xl flex items-center justify-center border-[3px] border-[var(--neon-green)]/80 shadow-md transition-transform active:scale-95 cursor-pointer"
+            >
+              {(me?.name || 'U').charAt(0).toUpperCase()}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setNotifOpen(true)}
-            aria-label={tr('নোটিফিকেশন', 'Notifications')}
-            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-[var(--primary)] shadow-md transition-transform active:scale-95"
-          >
-            <Bell className="h-5 w-5" />
-            {unreadNotifCount + unreadP2pChatCount > 0 ? (
-              <span className="font-num absolute -top-1 -right-1 flex min-w-[20px] h-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
-                {unreadNotifCount || unreadP2pChatCount}
-              </span>
-            ) : (
-              liveCamps.length > 0 && (
-                <span className="absolute top-2 right-2.5 h-2.5 w-2.5 rounded-full bg-[var(--neon-green)] ring-2 ring-white" />
-              )
-            )}
-          </button>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-num font-semibold text-base sm:text-lg truncate">
+                  {me?.name || '...'}
+                </span>
+                {isAgent && (
+                  <span className="bonus-card inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0 shadow-xs">
+                    <BadgeCheck className="h-3 w-3" />
+                    <span>{tr('এজেন্ট', 'Agent')}</span>
+                  </span>
+                )}
+                {isPending && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/20 text-white px-2 py-0.5 text-[10px] font-bold shrink-0">
+                    <Clock className="h-3 w-3" />
+                    <span>{tr('এজেন্ট পেন্ডিং', 'Pending Agent')}</span>
+                  </span>
+                )}
+              </div>
+              {isAgent && me?.shopName && (
+                <div className="text-[11px] text-white/85 truncate">{me.shopName}</div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowBal((prev) => !prev)}
+                className="mt-1 inline-flex items-center gap-2 rounded-full bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95 flex-wrap"
+              >
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
+                  style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                </span>
+                <span className="font-num whitespace-normal break-words max-w-[220px]">
+                  {showBal
+                    ? `${formatCurr(me?.balance || 0)}${
+                        me?.bonus ? ` + ${formatCurr(me.bonus)} ${tr('বোনাস', 'Bonus')}` : ''
+                      }`
+                    : tr('ট্যাপ করে ব্যালেন্স দেখুন', 'Tap for Balance')}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -544,12 +576,13 @@ export function HomeView() {
                       )}
                     </div>
                     {savingsStats.principal > 0 ? (
-                      <div className="font-num text-xs text-[var(--muted)] mt-0.5">
-                        {tr('জমা:', 'Deposited:')}{' '}
-                        <strong className="text-[var(--text)]">{formatTk(savingsStats.principal)}</strong> ·{' '}
-                        {tr('অর্জিত লাভ:', 'Live Profit:')}{' '}
+                      <div className="font-num text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-1">
+                        <span>{tr('জমা:', 'Deposited:')}</span>
+                        <strong className="text-[var(--text)]">{formatCurr(savingsStats.principal)}</strong>
+                        <span>·</span>
+                        <span>{tr('অর্জিত লাভ:', 'Live Profit:')}</span>
                         <strong className="text-emerald-600 dark:text-emerald-400">
-                          +{formatTk(savingsStats.liveProfit)}
+                          +{formatCurr(savingsStats.liveProfit)}
                         </strong>
                       </div>
                     ) : (

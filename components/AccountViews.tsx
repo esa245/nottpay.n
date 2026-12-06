@@ -842,6 +842,7 @@ export function ProfileView() {
     upgradeToAgent,
     logoutUser,
     toast,
+    handleProfileAvatarClick,
   } = useTelecom();
 
   const isAgent = isAgentUser(me);
@@ -920,9 +921,14 @@ export function ProfileView() {
         <div className="pointer-events-none absolute -right-14 -top-20 h-48 w-48 rounded-full bg-white/12" />
         <div className="pointer-events-none absolute -left-12 -bottom-16 h-36 w-36 rounded-full bg-white/8" />
 
-        <div className="relative z-10 mx-auto mb-2.5 flex h-19 w-19 items-center justify-center rounded-full bg-white text-[var(--p)] text-3xl font-bold border-4 border-white/75 shadow-lg">
+        <button
+          type="button"
+          onClick={handleProfileAvatarClick}
+          aria-label={tr('প্রোফাইল ছবি', 'Profile picture')}
+          className="relative z-10 mx-auto mb-2.5 flex h-19 w-19 items-center justify-center rounded-full bg-white text-[var(--p)] text-3xl font-bold border-4 border-white/75 shadow-lg transition-transform active:scale-95 cursor-pointer select-none"
+        >
           {(me?.name || 'U').charAt(0).toUpperCase()}
-        </div>
+        </button>
         <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
           <h2 className="font-num text-xl font-bold">{me?.name || ''}</h2>
           {isAgent && (
@@ -1104,29 +1110,6 @@ export function ProfileView() {
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold">{tr('রেফার কোড', 'Referral Code')}</div>
               <div className="font-num text-xs text-[var(--muted)]">{me?.refCode || ''}</div>
-            </div>
-            <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('#/admin')}
-            className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[var(--bg)] transition-colors"
-          >
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--p) 14%, var(--card))',
-                color: 'var(--p)',
-              }}
-            >
-              <Shield className="h-5 w-5" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold">{tr('এডমিন প্যানেল', 'Admin Panel')}</div>
-              <div className="text-xs text-[var(--muted)]">
-                {tr('অর্ডার, অফার ও সেটিংস ম্যানেজমেন্ট', 'Orders, offers & payment settings')}
-              </div>
             </div>
             <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
           </button>

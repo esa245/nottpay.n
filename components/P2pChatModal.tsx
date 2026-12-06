@@ -7,8 +7,11 @@ import {
   BellRing,
   Check,
   CheckCheck,
+  Eye,
+  EyeOff,
   MessageCircle,
   Send,
+  Shield,
   Store,
   Volume2,
   VolumeX,
@@ -61,9 +64,14 @@ export function P2pChatSystemOverlay() {
     notifPermission,
     requestBrowserNotifs,
     navigate,
+    adminPassModalOpen,
+    setAdminPassModalOpen,
+    verifyAdminPassword,
   } = useTelecom();
 
   const [draft, setDraft] = useState('');
+  const [adminInput, setAdminInput] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
   const [sending, setSending] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -633,6 +641,91 @@ export function P2pChatSystemOverlay() {
                   </button>
                 </form>
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Admin Password Modal Overlay */}
+      <AnimatePresence>
+        {adminPassModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAdminPassModalOpen(false)}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl bg-[var(--card)] border border-[var(--line)] p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--primary)] text-white shadow-md">
+                    <Shield className="h-6 w-6 text-[var(--neon-green)]" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[var(--text)]">
+                      {tr('এডমিন পাসওয়ার্ড দিন', 'Enter Admin Password')}
+                    </h3>
+                    <p className="text-xs text-[var(--muted)]">
+                      {tr('প্রোফাইল ছবিতে ৫ বার ক্লিক সফল!', '5 taps on profile verified!')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdminPassModalOpen(false)}
+                  className="h-8 w-8 rounded-full hover:bg-[var(--bg)] flex items-center justify-center text-[var(--muted)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (verifyAdminPassword(adminInput)) {
+                    setAdminInput('');
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                    {tr('গোপন পাসওয়ার্ড (Mdesa1111)', 'Secret Password')}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showAdminPass ? 'text' : 'password'}
+                      autoFocus
+                      value={adminInput}
+                      onChange={(e) => setAdminInput(e.target.value)}
+                      placeholder="Mdesa1111"
+                      className="font-num w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] pl-4 pr-11 text-sm outline-none focus:border-[var(--p)] text-[var(--text)] font-semibold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminPass((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--text)] p-1"
+                    >
+                      {showAdminPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full min-h-[46px] rounded-2xl text-white font-bold text-sm shadow-md transition-transform active:scale-95"
+                  style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                >
+                  {tr('এডমিন প্যানেলে প্রবেশ করুন', 'Enter Admin Panel')}
+                </button>
+              </form>
             </motion.div>
           </motion.div>
         )}

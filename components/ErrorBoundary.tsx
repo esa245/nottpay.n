@@ -17,10 +17,16 @@ export class ErrorBoundary extends React.Component<
     this.state = { hasError: false, message: '' };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+        ? error
+        : 'An unexpected error occurred.';
     return {
       hasError: true,
-      message: error?.message || 'একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।',
+      message: msg || 'An unexpected error occurred.',
     };
   }
 
@@ -51,7 +57,7 @@ export class ErrorBoundary extends React.Component<
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-red-500">
               <AlertTriangle className="h-7 w-7" />
             </div>
-            <h2 className="text-lg font-bold mb-2">কিছু সমস্যা হয়েছে</h2>
+            <h2 className="text-lg font-bold mb-2">Something went wrong</h2>
             <p className="text-sm text-[var(--muted)] mb-5 break-words">
               {this.state.message}
             </p>
@@ -65,7 +71,7 @@ export class ErrorBoundary extends React.Component<
               style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
             >
               <RotateCcw className="h-4 w-4" />
-              <span>আবার চেষ্টা করুন</span>
+              <span>Try Again</span>
             </button>
           </div>
         </div>
