@@ -164,10 +164,12 @@ export function AuthScreen() {
           <div className="mx-auto lg:mx-0 mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-xl overflow-hidden">
             <LogoBox
               url={C('logoUrl')}
+              fallbackUrl="/logo.png"
               name={C('siteName')}
               sizeClass="h-20 w-20"
               textClass="text-3xl text-[var(--primary)]"
               roundedClass="rounded-3xl"
+              paddingClass="p-0"
               color="#ffffff"
             />
           </div>

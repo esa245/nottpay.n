@@ -5,24 +5,36 @@ import React, { useState } from 'react';
 
 interface LogoBoxProps {
   url?: string;
+  fallbackUrl?: string;
   name?: string;
   color?: string;
   sizeClass?: string;
   textClass?: string;
   roundedClass?: string;
+  paddingClass?: string;
 }
 
 export function LogoBox({
   url,
+  fallbackUrl,
   name,
   color,
   sizeClass = 'h-11 w-11',
   textClass = 'text-base',
   roundedClass = 'rounded-full',
+  paddingClass = 'p-0.5',
 }: LogoBoxProps) {
-  const [failedUrl, setFailedUrl] = useState('');
+  const [failedPrimary, setFailedPrimary] = useState('');
+  const [failedFallback, setFailedFallback] = useState('');
   const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
-  const showImage = Boolean(url) && failedUrl !== url;
+
+  const activeSrc =
+    url && failedPrimary !== url
+      ? url
+      : fallbackUrl && failedFallback !== fallbackUrl
+      ? fallbackUrl
+      : '';
+  const showImage = Boolean(activeSrc);
 
   return (
     <div
@@ -31,12 +43,15 @@ export function LogoBox({
     >
       {showImage ? (
         <img
-          src={url}
-          alt={name || 'Operator logo'}
+          src={activeSrc}
+          alt={name || 'Logo'}
           referrerPolicy="no-referrer"
           loading="lazy"
-          onError={() => setFailedUrl(url || '')}
-          className="h-full w-full object-contain p-0.5"
+          onError={() => {
+            if (activeSrc === url) setFailedPrimary(url || '');
+            else if (activeSrc === fallbackUrl) setFailedFallback(fallbackUrl || '');
+          }}
+          className={`h-full w-full object-cover ${paddingClass}`}
         />
       ) : (
         <span className={textClass}>{initial}</span>

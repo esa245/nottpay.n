@@ -46,6 +46,7 @@ import {
   rtdbWriteRemove,
   rtdbWriteSet,
   rtdbWriteUpdate,
+  saveOfflineCache,
 } from '@/lib/firebase';
 import {
   bestCampaign,
@@ -71,7 +72,7 @@ import type {
   SupportTicketRecord,
   UserProfile,
 } from '@/lib/types';
-import { useTelecom } from './TelecomContext';
+import { loadLocalSnapshot, saveLocalSnapshot, useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox, ScreenshotImage } from './BrandMedia';
 
@@ -104,10 +105,18 @@ export function AdminPanelView() {
   } = useTelecom();
 
   const [tab, setTab] = useState<AdminTab>('overview');
-  const [allOrders, setAllOrders] = useState<OrderRecord[]>([]);
-  const [allDeposits, setAllDeposits] = useState<DepositRecord[]>([]);
-  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
-  const [allSupportTickets, setAllSupportTickets] = useState<SupportTicketRecord[]>([]);
+  const [allOrders, setAllOrders] = useState<OrderRecord[]>(() =>
+    loadLocalSnapshot('nottpay_admin_orders', [])
+  );
+  const [allDeposits, setAllDeposits] = useState<DepositRecord[]>(() =>
+    loadLocalSnapshot('nottpay_admin_deposits', [])
+  );
+  const [allUsers, setAllUsers] = useState<UserProfile[]>(() =>
+    loadLocalSnapshot('nottpay_admin_users', [])
+  );
+  const [allSupportTickets, setAllSupportTickets] = useState<SupportTicketRecord[]>(() =>
+    loadLocalSnapshot('nottpay_admin_supportTickets', [])
+  );
   const [permError, setPermError] = useState<string>('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -318,6 +327,7 @@ export function AdminPanelView() {
             : [];
         rows.sort((a, b) => tsMillis(b.createdAt as never) - tsMillis(a.createdAt as never));
         setter(rows);
+        saveLocalSnapshot(`nottpay_admin_${colName}`, rows);
       };
 
       const unsub = onValue(
@@ -325,14 +335,20 @@ export function AdminPanelView() {
         (snap) => {
           received = true;
           setPermError('');
-          applyVal(snap.val());
+          const rawVal = snap.val();
+          if (rawVal && typeof rawVal === 'object') {
+            saveOfflineCache(colName, rawVal);
+          }
+          applyVal(rawVal);
         },
         (error) => {
           const info = buildDatabaseErrorInfo(error, OperationType.LIST, colName);
           console.warn(`Admin ${colName} listener:`, info);
-          setPermError(
-            error.message || 'Realtime Database permission or configuration error'
-          );
+          if (typeof navigator !== 'undefined' && navigator.onLine) {
+            setPermError(
+              error.message || 'Realtime Database permission or configuration error'
+            );
+          }
         }
       );
 

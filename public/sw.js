@@ -1,6 +1,6 @@
-const CACHE_NAME = 'nottpay-pwa-v2';
+const CACHE_NAME = 'nottpay-pwa-v3';
 const PRECACHE_URLS = [
-  '/icon.svg',
+  '/logo.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/apple-touch-icon.png',

@@ -179,9 +179,11 @@ function DesktopSidebar() {
       >
         <LogoBox
           url={C('logoUrl')}
+          fallbackUrl="/logo.png"
           name={C('siteName')}
           sizeClass="h-11 w-11"
           roundedClass="rounded-2xl"
+          paddingClass="p-0"
         />
         <div className="min-w-0">
           <div className="font-num text-lg font-bold text-white truncate">

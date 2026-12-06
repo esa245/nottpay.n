@@ -144,40 +144,40 @@ export function SavingsView() {
           />
           <div className="relative z-10 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs text-white/85 font-medium">
-                  <PiggyBank className="h-4 w-4 text-[var(--neon-green)]" />
+                  <PiggyBank className="h-4 w-4 text-[var(--neon-green)] shrink-0" />
                   <span>{tr('সেভিংসে আপনার মোট জমানো টাকা', 'Total Savings Principal')}</span>
                 </div>
-                <div className="font-num text-3xl font-extrabold tracking-tight mt-1">
+                <div className="font-num text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 break-all leading-tight">
                   {formatTk(stats.principal)}
                 </div>
               </div>
 
-              <span className="bonus-card inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold shadow-sm">
+              <span className="bonus-card inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold shadow-sm shrink-0">
                 <TrendingUp className="h-3.5 w-3.5 text-[#008E3E]" />
                 <span>{tr(`মাসিক +${monthlyRate}% হারে বৃদ্ধি`, `+${monthlyRate}% / mo Growth`)}</span>
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-white/12 p-3">
+              <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
                 <div className="text-[11px] text-white/75">{tr('চলমান অর্জিত লাভ', 'Live Accrued Profit')}</div>
-                <div className="font-num text-base font-bold text-[var(--neon-green)] mt-0.5">
+                <div className="font-num text-sm sm:text-base font-bold text-[var(--neon-green)] mt-0.5 break-all leading-tight">
                   +৳{stats.rawProfit.toFixed(4)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-white/12 p-3">
+              <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
                 <div className="text-[11px] text-white/75">
                   {tr(`সম্ভাব্য মাসিক লাভ (${monthlyRate}%)`, `Est. Monthly (${monthlyRate}%)`)}
                 </div>
-                <div className="font-num text-base font-bold mt-0.5">
+                <div className="font-num text-sm sm:text-base font-bold mt-0.5 break-all leading-tight">
                   +{formatTk(stats.monthlyGain)}
                 </div>
               </div>
-              <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/12 p-3">
+              <div className="col-span-2 sm:col-span-1 min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
                 <div className="text-[11px] text-white/75">{tr('দৈনিক আয় / মোট ক্লেইম', 'Daily / Total Claimed')}</div>
-                <div className="font-num text-xs font-bold mt-1">
+                <div className="font-num text-xs font-bold mt-1 break-all leading-tight">
                   +{formatTk(stats.dailyGain)}/{tr('দিন', 'day')} · {tr('মোট', 'Total')} {formatTk(me?.savingsTotalEarned || 0)}
                 </div>
               </div>

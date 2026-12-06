@@ -49,6 +49,7 @@ import {
 } from '@/lib/constants';
 import { useTelecom } from './TelecomContext';
 import { BannerSlider } from './BannerSlider';
+import { LogoBox } from './BrandMedia';
 import { P2pHomeSection } from './P2pHomeSection';
 import { PWAInstallButton } from './PwaComponents';
 
@@ -212,45 +213,62 @@ export function HomeView() {
         />
 
         <div className="relative z-10 space-y-3">
-          {/* Top-most Row: Currency, Language, Notifications (Placed higher up) */}
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={toggleCurrency}
-              aria-label="Switch Currency"
-              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
-            >
-              <span className="font-num text-[var(--neon-green)]">{currency === 'BDT' ? '৳' : '$'}</span>
-              <span className="font-num">{currency}</span>
-            </button>
+          {/* Top-most Row: Brand Logo (mobile) + Currency, Language, Notifications */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex md:hidden items-center gap-2 min-w-0">
+              <LogoBox
+                url={C('logoUrl')}
+                fallbackUrl="/logo.png"
+                name={C('siteName')}
+                sizeClass="h-9 w-9"
+                roundedClass="rounded-xl"
+                paddingClass="p-0"
+              />
+              <span className="font-num text-sm font-extrabold tracking-tight text-white truncate">
+                {C('siteName')}
+              </span>
+            </div>
+            <div className="hidden md:block" />
 
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-label="Switch Language"
-              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
-            >
-              <Globe className="h-3.5 w-3.5 text-[var(--neon-green)]" />
-              <span className="font-num">{lang === 'en' ? 'বাং' : 'EN'}</span>
-            </button>
+            <div className="flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={toggleCurrency}
+                aria-label="Switch Currency"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
+              >
+                <span className="font-num text-[var(--neon-green)]">{currency === 'BDT' ? '৳' : '$'}</span>
+                <span className="font-num">{currency}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setNotifOpen(true)}
-              aria-label={tr('নোটিফিকেশন', 'Notifications')}
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/95 text-[var(--primary)] shadow-md transition-transform active:scale-95"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotifCount + unreadP2pChatCount > 0 ? (
-                <span className="font-num absolute -top-1 -right-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
-                  {unreadNotifCount || unreadP2pChatCount}
-                </span>
-              ) : (
-                liveCamps.length > 0 && (
-                  <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-[var(--neon-green)] ring-2 ring-white" />
-                )
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={toggleLang}
+                aria-label="Switch Language"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-2.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-xs transition-transform active:scale-95"
+              >
+                <Globe className="h-3.5 w-3.5 text-[var(--neon-green)]" />
+                <span className="font-num">{lang === 'en' ? 'বাং' : 'EN'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                aria-label={tr('নোটিফিকেশন', 'Notifications')}
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/95 text-[var(--primary)] shadow-md transition-transform active:scale-95"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifCount + unreadP2pChatCount > 0 ? (
+                  <span className="font-num absolute -top-1 -right-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                    {unreadNotifCount || unreadP2pChatCount}
+                  </span>
+                ) : (
+                  liveCamps.length > 0 && (
+                    <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-[var(--neon-green)] ring-2 ring-white" />
+                  )
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Profile & Balance Row */}
@@ -288,7 +306,7 @@ export function HomeView() {
               <button
                 type="button"
                 onClick={() => setShowBal((prev) => !prev)}
-                className="mt-1 inline-flex items-center gap-2 rounded-full bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95 flex-wrap"
+                className="mt-1 inline-flex max-w-full items-center gap-2 rounded-2xl bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95 text-left"
               >
                 <span
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
@@ -296,7 +314,7 @@ export function HomeView() {
                 >
                   <Wallet className="h-3.5 w-3.5" />
                 </span>
-                <span className="font-num whitespace-normal break-words max-w-[220px]">
+                <span className="font-num min-w-0 break-all leading-snug max-w-[230px]">
                   {showBal
                     ? `${formatCurr(me?.balance || 0)}${
                         me?.bonus ? ` + ${formatCurr(me.bonus)} ${tr('বোনাস', 'Bonus')}` : ''

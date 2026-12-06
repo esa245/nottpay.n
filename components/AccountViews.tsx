@@ -741,12 +741,14 @@ export function ReferView() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
-            <div className="font-num text-2xl font-bold text-[var(--p)]">{refs.length}</div>
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
+            <div className="font-num text-xl sm:text-2xl font-bold text-[var(--p)] break-all leading-tight">
+              {refs.length}
+            </div>
             <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট রেফার', 'Total Referrals')}</div>
           </div>
-          <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
-            <div className="font-num text-2xl font-bold text-[var(--p)]">
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
+            <div className="font-num text-lg sm:text-2xl font-bold text-[var(--p)] break-all leading-tight">
               {formatTk(totalEarn)}
             </div>
             <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট কমিশন', 'Total Commission')}</div>
@@ -842,6 +844,7 @@ export function ProfileView() {
     upgradeToAgent,
     logoutUser,
     toast,
+    formatCurr,
     handleProfileAvatarClick,
   } = useTelecom();
 
@@ -952,18 +955,32 @@ export function ProfileView() {
 
       <div className="max-w-xl mx-auto px-4 -mt-10 relative z-20 space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-sm">
-            <div className="font-num text-xl sm:text-2xl font-bold text-[var(--p)]">
-              {formatTk(me?.balance)}
-            </div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মেইন ব্যালেন্স', 'Main Balance')}</div>
-          </div>
-          <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-sm">
-            <div className="font-num text-xl sm:text-2xl font-bold text-[var(--p)]">
-              {formatTk(me?.bonus)}
-            </div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('বোনাস ওয়ালেট', 'Bonus Wallet')}</div>
-          </div>
+          {(() => {
+            const balStr = formatCurr(me?.balance);
+            const bonusStr = formatCurr(me?.bonus);
+            const getBalSize = (str: string) =>
+              str.length > 16
+                ? 'text-xs sm:text-base'
+                : str.length > 11
+                ? 'text-sm sm:text-lg'
+                : 'text-lg sm:text-2xl';
+            return (
+              <>
+                <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-sm flex flex-col items-center justify-center">
+                  <div className={`w-full font-num ${getBalSize(balStr)} font-bold text-[var(--p)] break-all leading-tight`}>
+                    {balStr}
+                  </div>
+                  <div className="mt-1 text-xs text-[var(--muted)]">{tr('মেইন ব্যালেন্স', 'Main Balance')}</div>
+                </div>
+                <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-sm flex flex-col items-center justify-center">
+                  <div className={`w-full font-num ${getBalSize(bonusStr)} font-bold text-[var(--p)] break-all leading-tight`}>
+                    {bonusStr}
+                  </div>
+                  <div className="mt-1 text-xs text-[var(--muted)]">{tr('বোনাস ওয়ালেট', 'Bonus Wallet')}</div>
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div className="rounded-3xl bg-[var(--card)] border border-[var(--line)] divide-y divide-[var(--line)] overflow-hidden shadow-xs">

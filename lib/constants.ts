@@ -81,8 +81,8 @@ export const DEF_SETTINGS: Required<
 > & { features: Record<string, boolean> } = {
   siteName: 'NOTTPAY',
   tagline: 'রিচার্জ • অফার • আর্ন',
-  logoUrl: '',
-  faviconUrl: '',
+  logoUrl: 'https://res.cloudinary.com/dlklqihg6/image/upload/v1796545888/dcrfoaodfyfb3jy2xkve.png',
+  faviconUrl: 'https://res.cloudinary.com/dlklqihg6/image/upload/v1796545888/dcrfoaodfyfb3jy2xkve.png',
   primaryColor: '#3500B8',
   secondaryColor: '#7000FF',
   noticeText: 'স্বাগতম! সেরা অফারে রিচার্জ করুন নিমেষেই।',

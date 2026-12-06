@@ -298,19 +298,19 @@ export function SmmPanelView() {
             style={{ background: 'var(--neon-purple)' }}
           />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs text-white/80 font-medium">
-                <Wallet className="h-4 w-4 text-[var(--neon-green)]" />
+                <Wallet className="h-4 w-4 text-[var(--neon-green)] shrink-0" />
                 <span>{tr('আপনার SMM ওয়ালেট ব্যালেন্স', 'Your SMM Wallet Balance')}</span>
               </div>
-              <div className="mt-1 font-num text-3xl font-bold tracking-tight">
+              <div className="mt-1 font-num text-2xl sm:text-3xl font-bold tracking-tight break-all leading-tight">
                 {formatTk(totalBalance)}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold">
+                <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold break-all">
                   {tr('মেইন:', 'Main:')} {formatTk(me?.balance || 0)}
                 </span>
-                <span className="bonus-card rounded-lg px-2.5 py-0.5 font-num font-bold">
+                <span className="bonus-card rounded-lg px-2.5 py-0.5 font-num font-bold break-all">
                   {tr('বোনাস:', 'Bonus:')} {formatTk(me?.bonus || 0)}
                 </span>
                 <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold">

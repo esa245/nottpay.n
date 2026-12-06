@@ -29,11 +29,16 @@ import {
   auth,
   buildDatabaseErrorInfo,
   EMAIL_DOMAIN,
+  flushOfflineQueue,
+  getOfflineQueue,
+  isFirebaseConnectedNow,
   OperationType,
   rtdb,
   rtdbReadOnce,
   rtdbWriteSet,
   rtdbWriteUpdate,
+  saveOfflineCache,
+  subscribeFirebaseConnection,
   testConnection,
 } from '@/lib/firebase';
 import {
@@ -150,6 +155,27 @@ function writeCurrencyPref(next: AppCurrency) {
   currencyListeners.forEach((l) => l());
 }
 
+export function loadLocalSnapshot<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const val = JSON.parse(raw);
+    return val !== null && val !== undefined ? (val as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLocalSnapshot(key: string, val: unknown): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore
+  }
+}
+
 export function buildP2pChatId(uidA: string, uidB: string): string {
   return [uidA, uidB].sort().join('_');
 }
@@ -258,6 +284,9 @@ interface TelecomContextValue {
   }) => Promise<boolean>;
   authReady: boolean;
   cfgReady: boolean;
+  isFirebaseConnected: boolean;
+  offlineQueueCount: number;
+  syncOfflineQueueNow: () => Promise<number>;
   lang: AppLang;
   setLang: (next: AppLang) => void;
   toggleLang: () => void;
@@ -402,26 +431,36 @@ export function TelecomProvider({
     return {};
   });
 
-  const [ops, setOps] = useState<Operator[]>([]);
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [banners, setBanners] = useState<Banner[]>([]);
-  const [camps, setCamps] = useState<Campaign[]>([]);
+  const [ops, setOps] = useState<Operator[]>(() => loadLocalSnapshot('nottpay_cached_ops', []));
+  const [offers, setOffers] = useState<Offer[]>(() => loadLocalSnapshot('nottpay_cached_offers', []));
+  const [banners, setBanners] = useState<Banner[]>(() => loadLocalSnapshot('nottpay_cached_banners', []));
+  const [camps, setCamps] = useState<Campaign[]>(() => loadLocalSnapshot('nottpay_cached_camps', []));
 
-  const [uid, setUid] = useState<string | null>(null);
-  const [me, setMe] = useState<UserProfile | null>(null);
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [deposits, setDeposits] = useState<DepositRecord[]>([]);
-  const [ledger, setLedger] = useState<LedgerRecord[]>([]);
-  const [refs, setRefs] = useState<ReferralRecord[]>([]);
-  const [p2pUsers, setP2pUsers] = useState<P2pUserSummary[]>([]);
-  const [p2pTrades, setP2pTrades] = useState<P2pTradeRecord[]>([]);
-  const [p2pChats, setP2pChats] = useState<P2pChatThread[]>([]);
+  const [me, setMe] = useState<UserProfile | null>(() => loadLocalSnapshot('nottpay_cached_last_me', null));
+  const [uid, setUid] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const last = loadLocalSnapshot<UserProfile | null>('nottpay_cached_last_me', null);
+        return last?.id || null;
+      } catch {}
+    }
+    return null;
+  });
+  const [orders, setOrders] = useState<OrderRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_orders', []));
+  const [deposits, setDeposits] = useState<DepositRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_deposits', []));
+  const [ledger, setLedger] = useState<LedgerRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_ledger', []));
+  const [refs, setRefs] = useState<ReferralRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_refs', []));
+  const [p2pUsers, setP2pUsers] = useState<P2pUserSummary[]>(() => loadLocalSnapshot('nottpay_cached_p2p_users', []));
+  const [p2pTrades, setP2pTrades] = useState<P2pTradeRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_trades', []));
+  const [p2pChats, setP2pChats] = useState<P2pChatThread[]>(() => loadLocalSnapshot('nottpay_cached_last_chats', []));
   const [activeP2pChatPartner, setActiveP2pChatPartner] = useState<P2pChatPartner | null>(null);
   const [activeP2pMessages, setActiveP2pMessages] = useState<P2pMessageRecord[]>([]);
   const [p2pInboxOpen, setP2pInboxOpen] = useState<boolean>(false);
   const [p2pNotifications, setP2pNotifications] = useState<AppNotification[]>([]);
   const [liveNotifBanner, setLiveNotifBanner] = useState<AppNotification | null>(null);
-  const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_tickets', []));
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(isFirebaseConnectedNow);
+  const [offlineQueueCount, setOfflineQueueCount] = useState<number>(() => getOfflineQueue().length);
   const [notifSoundEnabled, setNotifSoundEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -600,6 +639,49 @@ export function TelecomProvider({
     });
   }, []);
 
+  useEffect(() => {
+    const unsub = subscribeFirebaseConnection((connected) => {
+      setIsFirebaseConnected(connected);
+      setOfflineQueueCount(getOfflineQueue().length);
+    });
+    const interval = setInterval(() => {
+      setOfflineQueueCount(getOfflineQueue().length);
+    }, 2500);
+    return () => {
+      unsub();
+      clearInterval(interval);
+    };
+  }, []);
+
+  const syncOfflineQueueNow = useCallback(async (): Promise<number> => {
+    try {
+      const res = await flushOfflineQueue();
+      setOfflineQueueCount(res.remaining);
+      if (res.synced > 0) {
+        toast(
+          tr(
+            `${res.synced}টি অফলাইন ডাটা সফলভাবে ফায়ারবেসে সিঙ্ক হয়েছে!`,
+            `Successfully synced ${res.synced} offline items to Firebase!`
+          ),
+          'ok'
+        );
+      } else if (res.remaining > 0) {
+        toast(
+          tr(
+            `${res.remaining}টি আইটেম এখনো অফলাইন কিউতে রয়েছে`,
+            `${res.remaining} items still pending in offline queue`
+          ),
+          ''
+        );
+      } else {
+        toast(tr('সব তথ্য আপ-টু-ডেট আছে!', 'All data is up to date!'), 'ok');
+      }
+      return res.synced;
+    } catch {
+      return 0;
+    }
+  }, [toast, tr]);
+
   // Apply brand CSS variables, lang, dark class, title & favicon
   useEffect(() => {
     const root = document.documentElement;
@@ -668,6 +750,7 @@ export function TelecomProvider({
         const data = val && typeof val === 'object' ? (val as AppSettings) : {};
         setCfg(data);
         setCfgReady(true);
+        saveOfflineCache('settings/app', data);
         try {
           localStorage.setItem('cfgCache', JSON.stringify(data));
         } catch {
@@ -691,6 +774,9 @@ export function TelecomProvider({
         (snap) => {
           received = true;
           const val = snap.val();
+          if (val && typeof val === 'object') {
+            saveOfflineCache(colName, val);
+          }
           const rows: T[] =
             val && typeof val === 'object'
               ? Object.entries(val as Record<string, Omit<T, 'id'>>)
@@ -701,6 +787,7 @@ export function TelecomProvider({
             rows.sort((a, b) => (a.order || 0) - (b.order || 0));
           }
           setter(rows);
+          saveLocalSnapshot(`nottpay_cached_${colName}`, rows);
         },
         (error) => {
           console.warn(`${colName} listener:`, buildDatabaseErrorInfo(error, OperationType.LIST, colName));
@@ -722,6 +809,7 @@ export function TelecomProvider({
               rows.sort((a, b) => (a.order || 0) - (b.order || 0));
             }
             setter(rows);
+            saveLocalSnapshot(`nottpay_cached_${colName}`, rows);
           })
           .catch(() => {});
       }, 2000);
@@ -892,27 +980,72 @@ export function TelecomProvider({
       clearTimeout(authFallbackTimer);
       userUnsubs.forEach((fn) => fn());
       userUnsubs = [];
-      setOrders([]);
-      setDeposits([]);
-      setLedger([]);
-      setRefs([]);
-      setP2pUsers([]);
-      setP2pTrades([]);
-      setP2pChats([]);
-      setP2pNotifications([]);
-      setSupportTickets([]);
-      setActiveP2pChatPartner(null);
-      setActiveP2pMessages([]);
-      setLiveNotifBanner(null);
-      seenNotifIdsRef.current.clear();
-      notifHydratedRef.current = false;
-      setUid(user ? user.uid : null);
-      setAuthReady(true);
 
       if (!user) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          // If browser is offline, keep cached data so user is not locked out or blanked
+          setAuthReady(true);
+          return;
+        }
+        setOrders([]);
+        setDeposits([]);
+        setLedger([]);
+        setRefs([]);
+        setP2pUsers([]);
+        setP2pTrades([]);
+        setP2pChats([]);
+        setP2pNotifications([]);
+        setSupportTickets([]);
+        setActiveP2pChatPartner(null);
+        setActiveP2pMessages([]);
+        setLiveNotifBanner(null);
+        seenNotifIdsRef.current.clear();
+        notifHydratedRef.current = false;
+        setUid(null);
         setMe(null);
+        setAuthReady(true);
         return;
       }
+
+      setUid(user.uid);
+      setAuthReady(true);
+
+      // Hydrate all user data immediately from local cache so there is NO blank screen or data loss
+      const cachedMe =
+        loadLocalSnapshot<UserProfile | null>(`nottpay_cached_me_${user.uid}`, null) ||
+        loadLocalSnapshot<UserProfile | null>('nottpay_cached_last_me', null);
+      if (cachedMe && cachedMe.id === user.uid) {
+        setMe(cachedMe);
+      }
+      const cachedOrders =
+        loadLocalSnapshot<OrderRecord[]>(`nottpay_cached_orders_${user.uid}`, []) ||
+        loadLocalSnapshot<OrderRecord[]>('nottpay_cached_last_orders', []);
+      if (cachedOrders.length > 0) setOrders(cachedOrders);
+
+      const cachedDeposits =
+        loadLocalSnapshot<DepositRecord[]>(`nottpay_cached_deposits_${user.uid}`, []) ||
+        loadLocalSnapshot<DepositRecord[]>('nottpay_cached_last_deposits', []);
+      if (cachedDeposits.length > 0) setDeposits(cachedDeposits);
+
+      const cachedLedger =
+        loadLocalSnapshot<LedgerRecord[]>(`nottpay_cached_ledger_${user.uid}`, []) ||
+        loadLocalSnapshot<LedgerRecord[]>('nottpay_cached_last_ledger', []);
+      if (cachedLedger.length > 0) setLedger(cachedLedger);
+
+      const cachedTickets =
+        loadLocalSnapshot<SupportTicketRecord[]>(`nottpay_cached_tickets_${user.uid}`, []) ||
+        loadLocalSnapshot<SupportTicketRecord[]>('nottpay_cached_last_tickets', []);
+      if (cachedTickets.length > 0) setSupportTickets(cachedTickets);
+
+      const cachedTrades =
+        loadLocalSnapshot<P2pTradeRecord[]>(`nottpay_cached_trades_${user.uid}`, []) ||
+        loadLocalSnapshot<P2pTradeRecord[]>('nottpay_cached_last_trades', []);
+      if (cachedTrades.length > 0) setP2pTrades(cachedTrades);
+
+      const cachedChats =
+        loadLocalSnapshot<P2pChatThread[]>(`nottpay_cached_chats_${user.uid}`, []) ||
+        loadLocalSnapshot<P2pChatThread[]>('nottpay_cached_last_chats', []);
+      if (cachedChats.length > 0) setP2pChats(cachedChats);
 
       const rawEmail = user.email || '';
       const phone = rawEmail.endsWith(EMAIL_DOMAIN)
@@ -920,20 +1053,23 @@ export function TelecomProvider({
         : rawEmail;
       const provisionalName =
         pendingRegRef.current?.name ||
+        cachedMe?.name ||
         (phone.includes('@') ? phone.split('@')[0] : `ইউজার ${phone.slice(-4) || '0000'}`);
-      setMe({
-        id: user.uid,
-        name: provisionalName,
-        phone,
-        role: 'user',
-        agentStatus: pendingRegRef.current?.applyAgent ? 'pending' : 'none',
-        fullAddress: pendingRegRef.current?.fullAddress,
-        shopName: pendingRegRef.current?.shopName,
-        balance: 0,
-        bonus: 0,
-        refCode: user.uid.slice(0, 6).toUpperCase(),
-        blocked: false,
-      });
+      if (!cachedMe || cachedMe.id !== user.uid) {
+        setMe({
+          id: user.uid,
+          name: provisionalName,
+          phone,
+          role: 'user',
+          agentStatus: pendingRegRef.current?.applyAgent ? 'pending' : 'none',
+          fullAddress: pendingRegRef.current?.fullAddress,
+          shopName: pendingRegRef.current?.shopName,
+          balance: 0,
+          bonus: 0,
+          refCode: user.uid.slice(0, 6).toUpperCase(),
+          blocked: false,
+        });
+      }
 
       const pendingSnapshot = pendingRegRef.current || {};
       pendingRegRef.current = null;
@@ -951,12 +1087,16 @@ export function TelecomProvider({
           }
           const val = snap.val();
           if (val && typeof val === 'object') {
+            saveOfflineCache(`users/${user.uid}`, val);
             const raw = val as Omit<UserProfile, 'id'>;
-            setMe({
+            const updatedProfile: UserProfile = {
               id: user.uid,
               ...raw,
               p2pPaymentAccounts: resolveUserP2pAccounts(raw),
-            });
+            };
+            setMe(updatedProfile);
+            saveLocalSnapshot(`nottpay_cached_me_${user.uid}`, updatedProfile);
+            saveLocalSnapshot('nottpay_cached_last_me', updatedProfile);
           }
         },
         (error) => {
@@ -970,11 +1110,14 @@ export function TelecomProvider({
         void rtdbReadOnce<Omit<UserProfile, 'id'>>(`users/${user.uid}`)
           .then((val) => {
             if (gotUserDoc || !val || typeof val !== 'object') return;
-            setMe({
+            const updatedProfile: UserProfile = {
               id: user.uid,
               ...val,
               p2pPaymentAccounts: resolveUserP2pAccounts(val),
-            });
+            };
+            setMe(updatedProfile);
+            saveLocalSnapshot(`nottpay_cached_me_${user.uid}`, updatedProfile);
+            saveLocalSnapshot('nottpay_cached_last_me', updatedProfile);
           })
           .catch(() => {});
       }, 2000);
@@ -1002,13 +1145,19 @@ export function TelecomProvider({
             return ms(b.createdAt) - ms(a.createdAt);
           });
           setter(list);
+          saveLocalSnapshot(`nottpay_cached_${colName}_${user.uid}`, list);
+          saveLocalSnapshot(`nottpay_cached_last_${colName}`, list);
         };
 
         const unsub = onValue(
           ref(rtdb, colName),
           (snap) => {
             received = true;
-            applyVal(snap.val());
+            const rawVal = snap.val();
+            if (rawVal && typeof rawVal === 'object') {
+              saveOfflineCache(colName, rawVal);
+            }
+            applyVal(rawVal);
           },
           (error) => {
             console.warn(`${colName} query listener:`, buildDatabaseErrorInfo(error, OperationType.LIST, colName));
@@ -1073,13 +1222,18 @@ export function TelecomProvider({
                 }))
             : [];
         setP2pUsers(list);
+        saveLocalSnapshot('nottpay_cached_p2p_users', list);
       };
       let usersReceived = false;
       const unsubP2pUsers = onValue(
         ref(rtdb, 'users'),
         (snap) => {
           usersReceived = true;
-          applyP2pUsers(snap.val());
+          const rawVal = snap.val();
+          if (rawVal && typeof rawVal === 'object') {
+            saveOfflineCache('users', rawVal);
+          }
+          applyP2pUsers(rawVal);
         },
         (error) => {
           console.warn('p2p users listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'users'));
@@ -1119,13 +1273,19 @@ export function TelecomProvider({
           return ms(b.createdAt) - ms(a.createdAt);
         });
         setP2pTrades(list);
+        saveLocalSnapshot(`nottpay_cached_trades_${user.uid}`, list);
+        saveLocalSnapshot('nottpay_cached_last_trades', list);
       };
       let tradesReceived = false;
       const unsubP2pTrades = onValue(
         ref(rtdb, 'p2pTrades'),
         (snap) => {
           tradesReceived = true;
-          applyP2pTrades(snap.val());
+          const rawVal = snap.val();
+          if (rawVal && typeof rawVal === 'object') {
+            saveOfflineCache('p2pTrades', rawVal);
+          }
+          applyP2pTrades(rawVal);
         },
         (error) => {
           console.warn('p2pTrades listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'p2pTrades'));
@@ -1190,6 +1350,8 @@ export function TelecomProvider({
         }
         threads.sort((a, b) => (Number(b.lastMessageAt) || 0) - (Number(a.lastMessageAt) || 0));
         setP2pChats(threads);
+        saveLocalSnapshot(`nottpay_cached_chats_${user.uid}`, threads);
+        saveLocalSnapshot('nottpay_cached_last_chats', threads);
       };
 
       let chatsReceived = false;
@@ -1197,7 +1359,11 @@ export function TelecomProvider({
         ref(rtdb, 'p2pChats'),
         (snap) => {
           chatsReceived = true;
-          applyP2pChats(snap.val());
+          const rawVal = snap.val();
+          if (rawVal && typeof rawVal === 'object') {
+            saveOfflineCache('p2pChats', rawVal);
+          }
+          applyP2pChats(rawVal);
         },
         (error) => {
           console.warn('p2pChats listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'p2pChats'));
@@ -1276,7 +1442,11 @@ export function TelecomProvider({
         ref(rtdb, `notifications/${user.uid}`),
         (snap) => {
           notifsReceived = true;
-          applyNotifs(snap.val());
+          const rawVal = snap.val();
+          if (rawVal && typeof rawVal === 'object') {
+            saveOfflineCache(`notifications/${user.uid}`, rawVal);
+          }
+          applyNotifs(rawVal);
         },
         (error) => {
           console.warn(
@@ -1376,6 +1546,7 @@ export function TelecomProvider({
                 .map(([id, item]) => ({ id, ...item } as ReferralRecord))
             : [];
         setRefs(list);
+        saveLocalSnapshot('nottpay_cached_last_refs', list);
       },
       (error) => {
         console.warn('referrals listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'referrals'));
@@ -1437,6 +1608,59 @@ export function TelecomProvider({
         orderDoc.agentCommission = Number(payload.data.agentCommission);
       }
       if (payload.data.buyerRole) orderDoc.buyerRole = String(payload.data.buyerRole).slice(0, 20);
+
+      // Optimistic local state update so user sees order instantly even if offline
+      const newOrder: OrderRecord = {
+        id: orderId,
+        uid,
+        status: 'pending',
+        amount,
+        fee,
+        total,
+        paidBonus: useBonus,
+        paidMain: useMain,
+        createdAt: Date.now(),
+        type: String(payload.data.type).slice(0, 40),
+        title: String(payload.data.title).slice(0, 140),
+        operator: payload.data.operator,
+        number: payload.data.number,
+        offerId: payload.data.offerId,
+        sub: payload.data.sub,
+        method: payload.data.method,
+        note: payload.data.note,
+        agentCommission: payload.data.agentCommission,
+        buyerRole: payload.data.buyerRole,
+      };
+
+      setOrders((prev) => {
+        const next = [newOrder, ...prev.filter((o) => o.id !== orderId)];
+        saveLocalSnapshot(`nottpay_cached_orders_${uid}`, next);
+        saveLocalSnapshot('nottpay_cached_last_orders', next);
+        return next;
+      });
+
+      setMe((prev) => {
+        if (!prev) return prev;
+        const nextMe = {
+          ...prev,
+          balance: Math.max(0, (prev.balance || 0) - useMain),
+          bonus: Math.max(0, (prev.bonus || 0) - useBonus),
+          lastTx: orderId,
+        };
+        saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+        saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+        return nextMe;
+      });
+
+      if (!isFirebaseConnectedNow()) {
+        toast(
+          tr(
+            'অফলাইন মোড: অর্ডার সংরক্ষিত হয়েছে! ইন্টারনেট কানেকশন পাওয়া মাত্র সিঙ্ক হবে।',
+            'Offline mode: Order saved locally! Will sync when reconnected.'
+          ),
+          'ok'
+        );
+      }
 
       try {
         await rtdbWriteUpdate('', {
@@ -1576,6 +1800,49 @@ export function TelecomProvider({
         const senderName = freshSender.name || me.name || `User ${(freshSender.phone || '').slice(-4)}`;
         const cleanNote = payload.note ? String(payload.note).trim().slice(0, 120) : '';
 
+        // Optimistic state update
+        const newOrder: OrderRecord = {
+          id: orderId,
+          uid,
+          type: txType,
+          method: 'wallet',
+          title:
+            txType === 'cashout'
+              ? tr(`ক্যাশ আউট (${recipientName})`, `Cash Out (${recipientName})`)
+              : tr(`সেন্ড মানি (${recipientName})`, `Send Money (${recipientName})`),
+          number: cleanPhone,
+          recipientUid: recipientId,
+          recipientName,
+          amount,
+          fee: 0,
+          total: amount,
+          paidBonus: useBonus,
+          paidMain: useMain,
+          note: cleanNote || undefined,
+          status: 'done',
+          createdAt: Date.now(),
+        };
+
+        setOrders((prev) => {
+          const next = [newOrder, ...prev.filter((o) => o.id !== orderId)];
+          saveLocalSnapshot(`nottpay_cached_orders_${uid}`, next);
+          saveLocalSnapshot('nottpay_cached_last_orders', next);
+          return next;
+        });
+
+        setMe((prev) => {
+          if (!prev) return prev;
+          const nextMe = {
+            ...prev,
+            balance: Math.max(0, (prev.balance || 0) - useMain),
+            bonus: Math.max(0, (prev.bonus || 0) - useBonus),
+            lastTx: orderId,
+          };
+          saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+          saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+          return nextMe;
+        });
+
         const updates: Record<string, unknown> = {
           [`orders/${orderId}`]: {
             uid,
@@ -1658,6 +1925,37 @@ export function TelecomProvider({
       const depRef = push(ref(rtdb, 'deposits'));
       const depId = depRef.key;
       if (!depId) return false;
+
+      // Optimistic state update
+      const newDep: DepositRecord = {
+        id: depId,
+        uid,
+        amount: Number(payload.amount),
+        method: String(payload.method).slice(0, 40),
+        from: String(payload.from).trim().slice(0, 60),
+        trxId: String(payload.trxId).trim().toUpperCase().slice(0, 60),
+        isAgentPurchase: Boolean(payload.isAgentPurchase),
+        note: payload.note ? String(payload.note).trim().slice(0, 200) : undefined,
+        status: 'pending',
+        createdAt: Date.now(),
+      };
+      setDeposits((prev) => {
+        const next = [newDep, ...prev.filter((d) => d.id !== depId)];
+        saveLocalSnapshot(`nottpay_cached_deposits_${uid}`, next);
+        saveLocalSnapshot('nottpay_cached_last_deposits', next);
+        return next;
+      });
+
+      if (!isFirebaseConnectedNow()) {
+        toast(
+          tr(
+            'অফলাইন মোড: ডিপোজিট সংরক্ষিত হয়েছে! ইন্টারনেট কানেকশন পাওয়া মাত্র সিঙ্ক হবে।',
+            'Offline mode: Deposit saved locally! Will sync when reconnected.'
+          ),
+          'ok'
+        );
+      }
+
       try {
         await rtdbWriteUpdate('', {
           [`deposits/${depId}`]: {
@@ -1766,7 +2064,7 @@ export function TelecomProvider({
 
       try {
         const now = Date.now();
-        await rtdbWriteUpdate(`users/${uid}`, {
+        const listingFields = {
           p2pBuyOpen: Boolean(payload.p2pBuyOpen),
           p2pSellOpen: Boolean(payload.p2pSellOpen),
           p2pRate,
@@ -1785,7 +2083,15 @@ export function TelecomProvider({
           p2pActiveAt: isActivating ? now : me.p2pActiveAt || now,
           lastActiveAt: now,
           activityCount: (Number(me.activityCount) || 0) + 1,
+        };
+        setMe((prev) => {
+          if (!prev) return prev;
+          const nextMe = { ...prev, ...listingFields };
+          saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+          saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+          return nextMe;
         });
+        await rtdbWriteUpdate(`users/${uid}`, listingFields);
         toast(
           isActivating
             ? tr('আপনার P2P বোর্ড ও পেমেন্ট সিস্টেম সফলভাবে অ্যাক্টিভ হয়েছে!', 'Your P2P Seller Board & payment methods are now active!')
@@ -1827,14 +2133,22 @@ export function TelecomProvider({
       const primary = cleaned[0];
       try {
         const now = Date.now();
-        await rtdbWriteUpdate(`users/${uid}`, {
+        const accountFields = {
           p2pPaymentAccounts: cleaned,
           p2pMethods: cleanMethods,
           p2pAccountType: primary.accountType || 'Personal',
           p2pPayNumber: primary.accountNumber || me.phone,
           lastActiveAt: now,
           activityCount: (Number(me.activityCount) || 0) + 1,
+        };
+        setMe((prev) => {
+          if (!prev) return prev;
+          const nextMe = { ...prev, ...accountFields };
+          saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+          saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+          return nextMe;
         });
+        await rtdbWriteUpdate(`users/${uid}`, accountFields);
         toast(
           tr(
             `আপনার ${cleaned.length}টি পেমেন্ট সিস্টেম সেভ হয়েছে`,
@@ -2223,6 +2537,7 @@ export function TelecomProvider({
           : [];
       list.sort((a, b) => a.createdAt - b.createdAt);
       setActiveP2pMessages(list);
+      saveLocalSnapshot(`nottpay_cached_msgs_${chatId}`, list);
 
       const unreadIncoming = list.filter((m) => m.receiverUid === uid && !m.read);
       if (unreadIncoming.length > 0) {
@@ -2236,10 +2551,24 @@ export function TelecomProvider({
       }
     };
 
+    let received = false;
+    const cachedMsgs = loadLocalSnapshot<P2pMessageRecord[]>(`nottpay_cached_msgs_${chatId}`, []);
+    const hydrateTimer =
+      cachedMsgs.length > 0
+        ? setTimeout(() => {
+            if (!received) setActiveP2pMessages(cachedMsgs);
+          }, 0)
+        : null;
+
     const unsub = onValue(
       messagesRef,
       (snap) => {
-        applyMessages(snap.val());
+        received = true;
+        const rawVal = snap.val();
+        if (rawVal && typeof rawVal === 'object') {
+          saveOfflineCache(`p2pChats/${chatId}/messages`, rawVal);
+        }
+        applyMessages(rawVal);
       },
       (error) => {
         console.warn(
@@ -2249,7 +2578,18 @@ export function TelecomProvider({
       }
     );
 
+    const msgFallbackTimer = setTimeout(() => {
+      if (received) return;
+      void rtdbReadOnce(`p2pChats/${chatId}/messages`)
+        .then((val) => {
+          if (!received && val && typeof val === 'object') applyMessages(val);
+        })
+        .catch(() => {});
+    }, 1800);
+
     return () => {
+      if (hydrateTimer) clearTimeout(hydrateTimer);
+      clearTimeout(msgFallbackTimer);
       unsub();
     };
   }, [uid, activeP2pChatPartner?.uid]);
@@ -2264,11 +2604,13 @@ export function TelecomProvider({
         toast(tr('নিজের সাথে চ্যাট করা যাবে না', 'You cannot chat with yourself'), 'err');
         return;
       }
+      const chatId = buildP2pChatId(uid, partner.uid);
+      const cachedMsgs = loadLocalSnapshot<P2pMessageRecord[]>(`nottpay_cached_msgs_${chatId}`, []);
+      setActiveP2pMessages(cachedMsgs);
       setP2pInboxOpen(false);
       setActiveP2pChatPartner(partner);
       setLiveNotifBanner(null);
 
-      const chatId = buildP2pChatId(uid, partner.uid);
       const matchingNotifs = p2pNotifications.filter((n) => !n.read && n.chatId === chatId);
       if (matchingNotifs.length > 0) {
         const updates: Record<string, unknown> = {
@@ -2369,6 +2711,43 @@ export function TelecomProvider({
             createdAt: now,
           };
         }
+
+        // Optimistically show message immediately (even when offline)
+        const newMsg: P2pMessageRecord = {
+          id: msgId,
+          chatId,
+          senderUid: uid,
+          senderName: myName,
+          receiverUid,
+          text: cleanText,
+          tradeId: tradeId || undefined,
+          read: false,
+          createdAt: now,
+        };
+        setActiveP2pMessages((prev) => {
+          if (prev.some((m) => m.id === msgId)) return prev;
+          return [...prev, newMsg];
+        });
+        setP2pChats((prev) => {
+          const existing = prev.find((c) => c.chatId === chatId);
+          const updatedThread: P2pChatThread = {
+            chatId,
+            participants: {
+              [uid]: { name: myName, phone: me.phone || '', lastReadAt: now },
+              [receiverUid]: { name: receiverName, phone: receiverPhone },
+            },
+            lastMessage: cleanText,
+            lastSenderUid: uid,
+            lastSenderName: myName,
+            lastMessageAt: now,
+            unreadCount: existing?.unreadCount || 0,
+            tradeId: tradeId || existing?.tradeId,
+          };
+          const next = [updatedThread, ...prev.filter((c) => c.chatId !== chatId)];
+          saveLocalSnapshot(`nottpay_cached_chats_${uid}`, next);
+          saveLocalSnapshot('nottpay_cached_last_chats', next);
+          return next;
+        });
 
         await rtdbWriteUpdate('', updates);
         return true;
@@ -2565,6 +2944,26 @@ export function TelecomProvider({
           ? payload.screenshotData.slice(0, 450000)
           : undefined;
 
+      // Optimistic local state update so ticket is preserved and visible even offline
+      const ticketObj: SupportTicketRecord = {
+        id: ticketId,
+        uid,
+        userName: me.name || `User ${(me.phone || '').slice(-4)}`,
+        userPhone: me.phone || '',
+        category: (payload.category || 'Other').trim().slice(0, 60),
+        subject: payload.subject ? payload.subject.trim().slice(0, 100) : undefined,
+        message: cleanMessage,
+        screenshotData: cleanScreenshot,
+        status: 'pending',
+        createdAt: Date.now(),
+      };
+      setSupportTickets((prev) => {
+        const next = [ticketObj, ...prev.filter((t) => t.id !== ticketId)];
+        saveLocalSnapshot(`nottpay_cached_tickets_${uid}`, next);
+        saveLocalSnapshot('nottpay_cached_last_tickets', next);
+        return next;
+      });
+
       try {
         await rtdbWriteUpdate('', {
           [`supportTickets/${ticketId}`]: {
@@ -2643,10 +3042,29 @@ export function TelecomProvider({
         const ledgerKey = push(ref(rtdb, 'ledger')).key;
         if (!ledgerKey) return false;
 
+        const nextBal = Number((mainBal - amount).toFixed(2));
+        const nextSavBal = Number((settled.principal + amount).toFixed(2));
+        const nextSavProfit = Number(settled.rawProfit.toFixed(4));
+
+        // Optimistic update
+        setMe((prev) => {
+          if (!prev) return prev;
+          const nextMe = {
+            ...prev,
+            balance: nextBal,
+            savingsBalance: nextSavBal,
+            savingsProfit: nextSavProfit,
+            savingsUpdatedAt: now,
+          };
+          saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+          saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+          return nextMe;
+        });
+
         await rtdbWriteUpdate('', {
-          [`users/${uid}/balance`]: Number((mainBal - amount).toFixed(2)),
-          [`users/${uid}/savingsBalance`]: Number((settled.principal + amount).toFixed(2)),
-          [`users/${uid}/savingsProfit`]: Number(settled.rawProfit.toFixed(4)),
+          [`users/${uid}/balance`]: nextBal,
+          [`users/${uid}/savingsBalance`]: nextSavBal,
+          [`users/${uid}/savingsProfit`]: nextSavProfit,
           [`users/${uid}/savingsUpdatedAt`]: now,
           [`users/${uid}/lastActiveAt`]: now,
           [`users/${uid}/activityCount`]: (Number(fresh.activityCount) || 0) + 1,
@@ -2696,13 +3114,28 @@ export function TelecomProvider({
       if (!ledgerKey) return 0;
 
       const remainingDust = Number(Math.max(0, settled.rawProfit - claimAmt).toFixed(4));
+      const nextBal = Number(((Number(fresh.balance) || 0) + claimAmt).toFixed(2));
+      const nextEarned = Number(((Number(fresh.savingsTotalEarned) || 0) + claimAmt).toFixed(2));
+
+      setMe((prev) => {
+        if (!prev) return prev;
+        const nextMe = {
+          ...prev,
+          balance: nextBal,
+          savingsProfit: remainingDust,
+          savingsUpdatedAt: now,
+          savingsTotalEarned: nextEarned,
+        };
+        saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+        saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+        return nextMe;
+      });
+
       await rtdbWriteUpdate('', {
-        [`users/${uid}/balance`]: Number(((Number(fresh.balance) || 0) + claimAmt).toFixed(2)),
+        [`users/${uid}/balance`]: nextBal,
         [`users/${uid}/savingsProfit`]: remainingDust,
         [`users/${uid}/savingsUpdatedAt`]: now,
-        [`users/${uid}/savingsTotalEarned`]: Number(
-          ((Number(fresh.savingsTotalEarned) || 0) + claimAmt).toFixed(2)
-        ),
+        [`users/${uid}/savingsTotalEarned`]: nextEarned,
         [`users/${uid}/lastActiveAt`]: now,
         [`ledger/${ledgerKey}`]: {
           uid,
@@ -2765,8 +3198,26 @@ export function TelecomProvider({
         const ledgerKey = push(ref(rtdb, 'ledger')).key;
         if (!ledgerKey) return false;
 
+        const nextBal = Number(((Number(fresh.balance) || 0) + totalCredit).toFixed(2));
+        const nextEarned = claimAmt > 0 ? Number(((Number(fresh.savingsTotalEarned) || 0) + claimAmt).toFixed(2)) : fresh.savingsTotalEarned;
+
+        setMe((prev) => {
+          if (!prev) return prev;
+          const nextMe = {
+            ...prev,
+            balance: nextBal,
+            savingsBalance: nextPrincipal,
+            savingsProfit: nextProfit,
+            savingsUpdatedAt: now,
+            savingsTotalEarned: nextEarned,
+          };
+          saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+          saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+          return nextMe;
+        });
+
         const updates: Record<string, unknown> = {
-          [`users/${uid}/balance`]: Number(((Number(fresh.balance) || 0) + totalCredit).toFixed(2)),
+          [`users/${uid}/balance`]: nextBal,
           [`users/${uid}/savingsBalance`]: nextPrincipal,
           [`users/${uid}/savingsProfit`]: nextProfit,
           [`users/${uid}/savingsUpdatedAt`]: now,
@@ -2783,9 +3234,7 @@ export function TelecomProvider({
           },
         };
         if (claimAmt > 0) {
-          updates[`users/${uid}/savingsTotalEarned`] = Number(
-            ((Number(fresh.savingsTotalEarned) || 0) + claimAmt).toFixed(2)
-          );
+          updates[`users/${uid}/savingsTotalEarned`] = nextEarned;
         }
 
         await rtdbWriteUpdate('', updates);
@@ -2844,6 +3293,18 @@ export function TelecomProvider({
   );
 
   const logoutUser = useCallback(async () => {
+    try {
+      localStorage.removeItem('nottpay_cached_last_me');
+      localStorage.removeItem('nottpay_cached_last_orders');
+      localStorage.removeItem('nottpay_cached_last_deposits');
+      localStorage.removeItem('nottpay_cached_last_ledger');
+      localStorage.removeItem('nottpay_cached_last_refs');
+      localStorage.removeItem('nottpay_cached_last_trades');
+      localStorage.removeItem('nottpay_cached_last_chats');
+      localStorage.removeItem('nottpay_cached_last_tickets');
+    } catch {
+      // ignore
+    }
     await signOut(auth);
   }, []);
 
@@ -2852,6 +3313,13 @@ export function TelecomProvider({
       if (!uid) return;
       const trimmed = name.trim().slice(0, 60);
       if (!trimmed) return;
+      setMe((prev) => {
+        if (!prev) return prev;
+        const nextMe = { ...prev, name: trimmed };
+        saveLocalSnapshot(`nottpay_cached_me_${uid}`, nextMe);
+        saveLocalSnapshot('nottpay_cached_last_me', nextMe);
+        return nextMe;
+      });
       try {
         await rtdbWriteUpdate(`users/${uid}`, { name: trimmed });
         toast(tr('নাম আপডেট হয়েছে', 'Profile name updated'), 'ok');
@@ -2964,6 +3432,9 @@ export function TelecomProvider({
     submitSupportTicket,
     authReady,
     cfgReady,
+    isFirebaseConnected,
+    offlineQueueCount,
+    syncOfflineQueueNow,
     lang,
     setLang,
     toggleLang,
