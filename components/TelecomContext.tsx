@@ -975,8 +975,8 @@ export function TelecomProvider({
             phone,
             role: 'user',
             agentStatus: applyAgent ? 'pending' : 'none',
-            balance: 0,
-            bonus: activationBonus,
+            balance: activationBonus,
+            bonus: 0,
             refCode,
             refBy: appliedRefBy,
             blocked: false,
@@ -999,8 +999,8 @@ export function TelecomProvider({
             agentStatus: applyAgent ? 'pending' : 'none',
             ...(fullAddress ? { fullAddress } : {}),
             ...(shopName ? { shopName } : {}),
-            balance: 0,
-            bonus: activationBonus,
+            balance: activationBonus,
+            bonus: 0,
             refCode,
             refBy: appliedRefBy,
             blocked: false,
@@ -1084,22 +1084,22 @@ export function TelecomProvider({
           if (hasValidReferrer && activationBonus > 0) {
             toastRef.current(
               isBn
-                ? `অভিনন্দন! রেফার কোড ব্যবহারে ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
-                : `Welcome! Received ${formatTk(activationBonus)} referral activation bonus!`,
+                ? `অভিনন্দন! রেফার কোড ব্যবহারে মূল ব্যালেন্সে ${formatTk(activationBonus)} যোগ হয়েছে!`
+                : `Welcome! ${formatTk(activationBonus)} added to your main balance!`,
               'ok'
             );
           } else if (refBy && !hasValidReferrer) {
             toastRef.current(
               isBn
-                ? `রেফার কোড মেলেনি, অ্যাকাউন্ট একটিভে ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
-                : `Referral code not matched; received ${formatTk(activationBonus)} activation bonus!`,
+                ? `রেফার কোড মেলেনি, মূল ব্যালেন্সে ${formatTk(activationBonus)} যোগ হয়েছে!`
+                : `Referral code not matched; ${formatTk(activationBonus)} added to main balance!`,
               'ok'
             );
           } else if (activationBonus > 0) {
             toastRef.current(
               isBn
-                ? `অভিনন্দন! অ্যাকাউন্ট একটিভ করায় ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
-                : `Welcome! Received ${formatTk(activationBonus)} activation bonus!`,
+                ? `অভিনন্দন! অ্যাকাউন্ট একটিভ করায় মূল ব্যালেন্সে ${formatTk(activationBonus)} যোগ হয়েছে!`
+                : `Welcome! ${formatTk(activationBonus)} added to your main balance!`,
               'ok'
             );
           }

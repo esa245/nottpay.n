@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nottpay-pwa-v3';
+const CACHE_NAME = 'nottpay-pwa-v4';
 const PRECACHE_URLS = [
   '/logo.png',
   '/pwa-192x192.png',
@@ -38,7 +38,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never intercept Next.js internals, API routes, or HTML navigations to avoid ChunkLoadError
   if (
+    req.mode === 'navigate' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/_next/') ||
     url.pathname.includes('webpack') ||
@@ -48,27 +51,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with safe cache fallback for top-level pages & static PWA assets
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.put(req, copy))
-            .catch(() => undefined);
-        }
-        return res;
-      })
-      .catch(async () => {
-        const cached = await caches.match(req);
-        if (cached) return cached;
-        if (req.mode === 'navigate') {
-          const shell = await caches.match('/');
-          if (shell) return shell;
-        }
-        return new Response('', { status: 504, statusText: 'Offline' });
-      })
-  );
+  // Cache-with-network-refresh only for immutable static brand/PWA assets
+  if (PRECACHE_URLS.includes(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy))
+              .catch(() => undefined);
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match(req);
+          return cached || new Response('', { status: 504, statusText: 'Offline' });
+        })
+    );
+  }
 });

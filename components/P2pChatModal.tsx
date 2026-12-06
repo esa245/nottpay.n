@@ -223,7 +223,7 @@ export function P2pChatSystemOverlay() {
               exit={{ y: 40, opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[85vh] overflow-hidden"
+              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[88dvh] overflow-hidden"
             >
               <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
                 <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
@@ -396,7 +396,7 @@ export function P2pChatSystemOverlay() {
               exit={{ y: 40, opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col h-[86vh] sm:h-[82vh] overflow-hidden"
+              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col h-[88dvh] sm:h-[82dvh] overflow-hidden"
             >
               {/* Chat Header */}
               <div className="shrink-0 px-4 pt-3.5 pb-3 border-b border-[var(--line)] bg-[var(--card)]">

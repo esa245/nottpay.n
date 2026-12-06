@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { Noto_Sans_Bengali, Poppins } from 'next/font/google';
 import './globals.css';
 
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${notoBengali.variable} ${poppins.variable}`}>
       <body suppressHydrationWarning className="min-h-screen antialiased selection:bg-[var(--p)] selection:text-white select-none">
+        <Script src="/chunk-guard.js" strategy="beforeInteractive" />
         {children}
       </body>
     </html>

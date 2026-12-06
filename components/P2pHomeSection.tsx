@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
@@ -96,6 +97,11 @@ const P2P_DELIVERY_TIMES_EN = ['5 min', '5-10 min', '15 min', '30 min'];
 const P2P_DELIVERY_TIMES_BN = ['৫ মিনিট', '৫-১০ মিনিট', '১৫ মিনিট', '৩০ মিনিট'];
 
 export function P2pHomeSection() {
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const {
     uid,
     me,
@@ -1169,49 +1175,52 @@ export function P2pHomeSection() {
       </div>
 
       {/* Trade Modal (Buy / Sell Action) */}
-      <AnimatePresence>
-        {tradeTarget && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setTradeTarget(null)}
-            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-black/55 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[85vh] overflow-hidden"
-            >
-              <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
-                <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold">
-                      {sideTab === 'buy'
-                        ? tr('P2P বাই রিকোয়েস্ট', 'P2P Buy Request')
-                        : tr('P2P সেল করুন', 'P2P Sell Balance')}
-                    </h3>
-                    <p className="text-xs text-[var(--muted)]">
-                      {tradeTarget.name} ({tradeTarget.phone}) ·{' '}
-                      {formatRelativeActive(tradeTarget, nowMs, lang)}
-                    </p>
+      {isClient &&
+        createPortal(
+          <AnimatePresence>
+            {tradeTarget && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setTradeTarget(null)}
+                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-2 pb-3 sm:p-4 bg-black/55 backdrop-blur-xs"
+              >
+                <motion.div
+                  initial={{ y: 40, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 40, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl"
+                >
+                  <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
+                    <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-lg font-bold">
+                          {sideTab === 'buy'
+                            ? tr('P2P বাই রিকোয়েস্ট', 'P2P Buy Request')
+                            : tr('P2P সেল করুন', 'P2P Sell Balance')}
+                        </h3>
+                        <p className="text-xs text-[var(--muted)]">
+                          {tradeTarget.name} ({tradeTarget.phone}) ·{' '}
+                          {formatRelativeActive(tradeTarget, nowMs, lang)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTradeTarget(null)}
+                        aria-label={tr('বন্ধ করুন', 'Close')}
+                        className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTradeTarget(null)}
-                    aria-label={tr('বন্ধ করুন', 'Close')}
-                    className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
 
-              <form id="p2p-trade-form" onSubmit={handleTradeSubmit} className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3">
+                  <form onSubmit={handleTradeSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-3.5 space-y-3">
                 {/* Rate Summary Banner */}
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3 text-xs space-y-2">
                   <div className="flex items-center justify-between">
@@ -1468,80 +1477,85 @@ export function P2pHomeSection() {
                     className="w-full min-h-[44px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 text-sm outline-none focus:border-[var(--p)]"
                   />
                 </div>
-              </form>
+                    </div>
 
-              <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
-                <button
-                  type="submit"
-                  form="p2p-trade-form"
-                  disabled={tradeBusy}
-                  className={`w-full min-h-[46px] rounded-2xl font-bold text-white shadow-md ${
-                    sideTab === 'buy' ? 'bg-emerald-600' : ''
-                  }`}
-                  style={
-                    sideTab === 'sell'
-                      ? { background: 'linear-gradient(135deg, var(--p), var(--p2))' }
-                      : undefined
-                  }
-                >
-                  {tradeBusy
-                    ? tr('অপেক্ষা করুন...', 'Submitting...')
-                    : sideTab === 'buy'
-                    ? tr('বাই রিকোয়েস্ট পাঠান', 'Send Buy Request')
-                    : sellInstant
-                    ? tr('তাৎক্ষণিক সেল সম্পন্ন করুন', 'Complete Instant Sell')
-                    : tr('সেল রিকোয়েস্ট পাঠান', 'Send Sell Request')}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                    <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+                      <button
+                        type="submit"
+                        disabled={tradeBusy}
+                        className={`w-full min-h-[46px] rounded-2xl font-bold text-white shadow-md active:scale-[0.98] transition-transform ${
+                          sideTab === 'buy' ? 'bg-emerald-600' : ''
+                        }`}
+                        style={
+                          sideTab === 'sell'
+                            ? { background: 'linear-gradient(135deg, var(--p), var(--p2))' }
+                            : undefined
+                        }
+                      >
+                        {tradeBusy
+                          ? tr('অপেক্ষা করুন...', 'Submitting...')
+                          : sideTab === 'buy'
+                          ? tr('বাই রিকোয়েস্ট পাঠান', 'Send Buy Request')
+                          : sellInstant
+                          ? tr('তাৎক্ষণিক সেল সম্পন্ন করুন', 'Complete Instant Sell')
+                          : tr('সেল রিকোয়েস্ট পাঠান', 'Send Sell Request')}
+                      </button>
+                    </div>
+                  </form>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* Comprehensive P2P Seller / Buyer Board Modal */}
-      <AnimatePresence>
-        {setupOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSetupOpen(false)}
-            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-black/55 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[86vh] overflow-hidden"
-            >
-              <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
-                <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-bold">
-                      {tr('P2P সেলার বোর্ড ফরম', 'P2P Seller Board Setup')}
-                    </h3>
-                    <p className="text-[11px] text-[var(--muted)]">
-                      {tr(
-                        'এই ফরম পূরণ করে সাবমিট করলেই P2P-তে অ্যাক্টিভ হবেন',
-                        'Complete and submit this form to go live on the P2P board'
-                      )}
-                    </p>
+      {isClient &&
+        createPortal(
+          <AnimatePresence>
+            {setupOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSetupOpen(false)}
+                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-2 pb-3 sm:p-4 bg-black/55 backdrop-blur-xs"
+              >
+                <motion.div
+                  initial={{ y: 40, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 40, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl"
+                >
+                  <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
+                    <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-lg font-bold">
+                          {tr('P2P সেলার বোর্ড ফরম', 'P2P Seller Board Setup')}
+                        </h3>
+                        <p className="text-[11px] text-[var(--muted)]">
+                          {tr(
+                            'এই ফরম পূরণ করে সাবমিট করলেই P2P-তে অ্যাক্টিভ হবেন',
+                            'Complete and submit this form to go live on the P2P board'
+                          )}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSetupOpen(false)}
+                        aria-label={tr('বন্ধ করুন', 'Close')}
+                        className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSetupOpen(false)}
-                    aria-label={tr('বন্ধ করুন', 'Close')}
-                    className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
 
-              <form id="p2p-setup-form" onSubmit={handleSaveSetup} className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+                  <form onSubmit={handleSaveSetup} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
                 {/* Step 1: Board Type */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--text)]">
@@ -1787,55 +1801,59 @@ export function P2pHomeSection() {
                     />
                   </div>
                 </div>
-              </form>
+                    </div>
 
-              <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] flex items-center gap-2">
-                {myAnyActive && (
-                  <button
-                    type="button"
-                    disabled={setupBusy}
-                    onClick={() => void handleDeactivateBoard()}
-                    className="inline-flex items-center justify-center gap-1 min-h-[46px] rounded-2xl border border-red-500/40 bg-red-500/10 px-3.5 text-xs font-bold text-red-600 dark:text-red-400 shrink-0"
-                  >
-                    <Power className="h-4 w-4" />
-                    <span>{tr('বন্ধ করুন', 'Go Offline')}</span>
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  form="p2p-setup-form"
-                  disabled={setupBusy}
-                  className="flex-1 min-h-[46px] rounded-2xl font-bold text-sm text-white shadow-md"
-                  style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-                >
-                  {setupBusy
-                    ? tr('সাবমিট হচ্ছে...', 'Submitting...')
-                    : tr('সাবমিট ও P2P অ্যাক্টিভ করুন', 'Submit & Activate P2P')}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                    <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center gap-2">
+                      {myAnyActive && (
+                        <button
+                          type="button"
+                          disabled={setupBusy}
+                          onClick={() => void handleDeactivateBoard()}
+                          className="inline-flex items-center justify-center gap-1 min-h-[46px] rounded-2xl border border-red-500/40 bg-red-500/10 px-3.5 text-xs font-bold text-red-600 dark:text-red-400 shrink-0"
+                        >
+                          <Power className="h-4 w-4" />
+                          <span>{tr('বন্ধ করুন', 'Go Offline')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={setupBusy}
+                        className="flex-1 min-h-[46px] rounded-2xl font-bold text-sm text-white shadow-md active:scale-[0.98] transition-transform"
+                        style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                      >
+                        {setupBusy
+                          ? tr('সাবমিট হচ্ছে...', 'Submitting...')
+                          : tr('সাবমিট ও P2P অ্যাক্টিভ করুন', 'Submit & Activate P2P')}
+                      </button>
+                    </div>
+                  </form>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* My P2P Trades & Incoming Requests Modal */}
-      <AnimatePresence>
-        {tradesOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setTradesOpen(false)}
-            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-black/55 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] p-5 max-h-[88vh] overflow-y-auto"
-            >
+      {isClient &&
+        createPortal(
+          <AnimatePresence>
+            {tradesOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setTradesOpen(false)}
+                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-2 pb-3 sm:p-4 bg-black/55 backdrop-blur-xs"
+              >
+                <motion.div
+                  initial={{ y: 40, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 40, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-3xl bg-[var(--card)] border border-[var(--line)] p-5 max-h-[88dvh] overflow-y-auto overscroll-contain shadow-2xl"
+                >
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-bold">
@@ -1991,85 +2009,91 @@ export function P2pHomeSection() {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+          document.body
+        )}
 
       {/* Dedicated My Payment Systems Modal (Add 1-3 Custom Payment Systems) */}
-      <AnimatePresence>
-        {paymentModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setPaymentModalOpen(false)}
-            className="fixed inset-0 z-[62] flex items-end sm:items-center justify-center sm:p-4 bg-black/55 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[86vh] overflow-hidden"
-            >
-              <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
-                <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-bold">
-                      {tr('আমার P2P পেমেন্ট সিস্টেম', 'My P2P Payment Systems')}
-                    </h3>
-                    <p className="text-[11px] text-[var(--muted)]">
-                      {tr(
-                        '২–৩টি দেশি বা আন্তর্জাতিক পেমেন্ট সিস্টেম সেভ করলে সব বায়ার যেকোনো মাধ্যমে পেমেন্ট করতে পারবে',
-                        'Save 1–3 local or international payment methods so buyers worldwide can pay you'
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentModalOpen(false)}
-                    aria-label={tr('বন্ধ করুন', 'Close')}
-                    className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-
-              <form
-                id="p2p-payment-systems-form"
-                onSubmit={handleSavePaymentModal}
-                className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3"
+      {isClient &&
+        createPortal(
+          <AnimatePresence>
+            {paymentModalOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setPaymentModalOpen(false)}
+                className="fixed inset-0 z-[82] flex items-end sm:items-center justify-center p-2 pb-3 sm:p-4 bg-black/55 backdrop-blur-xs"
               >
-                <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
-                  {renderPaymentAccountsEditor()}
-                </div>
-              </form>
+                <motion.div
+                  initial={{ y: 40, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 40, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl"
+                >
+                  <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[var(--line)]">
+                    <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-lg font-bold">
+                          {tr('আমার P2P পেমেন্ট সিস্টেম', 'My P2P Payment Systems')}
+                        </h3>
+                        <p className="text-[11px] text-[var(--muted)]">
+                          {tr(
+                            '২–৩টি দেশি বা আন্তর্জাতিক পেমেন্ট সিস্টেম সেভ করলে সব বায়ার যেকোনো মাধ্যমে পেমেন্ট করতে পারবে',
+                            'Save 1–3 local or international payment methods so buyers worldwide can pay you'
+                          )}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalOpen(false)}
+                        aria-label={tr('বন্ধ করুন', 'Close')}
+                        className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentModalOpen(false)}
-                  className="min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--text)]"
-                >
-                  {tr('বাতিল', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  form="p2p-payment-systems-form"
-                  disabled={paymentBusy}
-                  className="flex-1 min-h-[46px] rounded-2xl font-bold text-sm text-white shadow-md"
-                  style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-                >
-                  {paymentBusy
-                    ? tr('সেভ হচ্ছে...', 'Saving...')
-                    : tr('পেমেন্ট সিস্টেম সেভ করুন', 'Save Payment Systems')}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                  <form
+                    onSubmit={handleSavePaymentModal}
+                    className="flex-1 min-h-0 flex flex-col overflow-hidden"
+                  >
+                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-3">
+                      <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+                        {renderPaymentAccountsEditor()}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 border-t border-[var(--line)] bg-[var(--card)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalOpen(false)}
+                        className="min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--text)]"
+                      >
+                        {tr('বাতিল', 'Cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={paymentBusy}
+                        className="flex-1 min-h-[46px] rounded-2xl font-bold text-sm text-white shadow-md active:scale-[0.98] transition-transform"
+                        style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                      >
+                        {paymentBusy
+                          ? tr('সেভ হচ্ছে...', 'Saving...')
+                          : tr('পেমেন্ট সিস্টেম সেভ করুন', 'Save Payment Systems')}
+                      </button>
+                    </div>
+                  </form>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </section>
   );
 }

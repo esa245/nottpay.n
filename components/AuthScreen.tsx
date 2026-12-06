@@ -327,12 +327,12 @@ export function AuthScreen() {
                 <div className="font-bold">
                   {hasRefCode
                     ? tr(
-                        `রেফার কোডে একটিভ করলে ${formatTk(refSignupBonus)} বোনাস পাবেন!`,
-                        `Get ${formatTk(refSignupBonus)} bonus with referral code!`
+                        `রেফার কোডে একটিভ করলে মূল ব্যালেন্সে ${formatTk(refSignupBonus)} পাবেন!`,
+                        `Get ${formatTk(refSignupBonus)} in Main Balance with referral code!`
                       )
                     : tr(
-                        `অ্যাকাউন্ট একটিভ করলে ${formatTk(signupBonus)} বোনাস পাবেন`,
-                        `Get ${formatTk(signupBonus)} activation bonus`
+                        `অ্যাকাউন্ট একটিভ করলে মূল ব্যালেন্সে ${formatTk(signupBonus)} পাবেন`,
+                        `Get ${formatTk(signupBonus)} in Main Balance on activation`
                       )}
                 </div>
                 <div className="mt-0.5 text-[11px] font-semibold opacity-85">
