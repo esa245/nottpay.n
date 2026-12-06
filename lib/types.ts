@@ -28,6 +28,8 @@ export interface AppSettings {
   cashFeePercent?: number;
   cashFeeMin?: number;
   signupBonus?: number;
+  refSignupBonus?: number;
+  referrerReward?: number;
   refCommissionPercent?: number;
   agentDepositBonusPercent?: number;
   agentMinBuy?: number;
@@ -374,6 +376,17 @@ export interface ReferralRecord {
   refCode: string;
   name: string;
   phone: string;
+  rewardAmount?: number;
+  createdAt?: FirestoreTimestamp;
+}
+
+export interface ShareFeedItem {
+  id: string;
+  uid: string;
+  userName: string;
+  refCode: string;
+  message: string;
+  channel?: string;
   createdAt?: FirestoreTimestamp;
 }
 

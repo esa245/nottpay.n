@@ -35,6 +35,7 @@ import {
   OperationType,
   rtdb,
   rtdbReadOnce,
+  rtdbWriteRemove,
   rtdbWriteSet,
   rtdbWriteUpdate,
   saveOfflineCache,
@@ -45,6 +46,7 @@ import {
   calcSavingsAccrued,
   DEFAULT_TEXTS_EN,
   DEF_SETTINGS,
+  formatTk,
   isCashPaymentMethodName,
   isValidGlobalPhone,
   normalizeP2pPaymentAccounts,
@@ -73,6 +75,7 @@ import type {
   RecipientLookup,
   ReferralRecord,
   RoutePath,
+  ShareFeedItem,
   SupportTicketRecord,
   UserProfile,
 } from '@/lib/types';
@@ -307,6 +310,11 @@ interface TelecomContextValue {
   setSuccessModal: (data: SuccessModalData | null) => void;
   qrModalOpen: boolean;
   setQrModalOpen: (open: boolean) => void;
+  shareModalOpen: boolean;
+  setShareModalOpen: (open: boolean) => void;
+  shareFeed: ShareFeedItem[];
+  postToShareFeed: (payload?: { message?: string; channel?: string; silent?: boolean }) => Promise<boolean>;
+  deleteShareFeedPost: (postId: string) => Promise<boolean>;
   adminPassModalOpen: boolean;
   setAdminPassModalOpen: (open: boolean) => void;
   handleProfileAvatarClick: () => void;
@@ -500,6 +508,10 @@ export function TelecomProvider({
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [successModal, setSuccessModal] = useState<SuccessModalData | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState<boolean>(false);
+  const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
+  const [shareFeed, setShareFeed] = useState<ShareFeedItem[]>(() =>
+    loadLocalSnapshot('nottpay_cached_share_feed', [])
+  );
   const [prefillNumber, setPrefillNumber] = useState<string>('');
 
   const pendingRegRef = useRef<{
@@ -568,8 +580,15 @@ export function TelecomProvider({
   const C = useCallback(
     <K extends keyof typeof DEF_SETTINGS>(key: K): (typeof DEF_SETTINGS)[K] => {
       const val = cfg[key as keyof AppSettings];
+      const isLegacyZeroSignup =
+        key === 'signupBonus' &&
+        val === 0 &&
+        cfg.refSignupBonus === undefined &&
+        cfg.referrerReward === undefined;
       let resolved: unknown =
-        val !== undefined && val !== null && val !== '' ? val : DEF_SETTINGS[key];
+        !isLegacyZeroSignup && val !== undefined && val !== null && val !== ''
+          ? val
+          : DEF_SETTINGS[key];
       if (key === 'siteName' && String(resolved).trim().toLowerCase() === 'mytelecom') {
         resolved = DEF_SETTINGS.siteName;
       }
@@ -733,9 +752,13 @@ export function TelecomProvider({
   }, [initialHash]);
 
   const cRef = useRef(C);
+  const langRef = useRef(lang);
+  const toastRef = useRef(toast);
   useEffect(() => {
     cRef.current = C;
-  }, [C]);
+    langRef.current = lang;
+    toastRef.current = toast;
+  }, [C, lang, toast]);
 
   // Connection validation & public Realtime Database subscriptions
   useEffect(() => {
@@ -908,7 +931,9 @@ export function TelecomProvider({
           const phone = rawEmail.endsWith(EMAIL_DOMAIN)
             ? rawEmail.replace(EMAIL_DOMAIN, '')
             : rawEmail;
-          const signupBonus = Number(cRef.current('signupBonus')) || 0;
+          const directBonus = Math.max(0, Number(cRef.current('signupBonus')) || 0);
+          const refUserBonus = Math.max(0, Number(cRef.current('refSignupBonus')) || 0);
+          const referrerRewardAmt = Math.max(0, Number(cRef.current('referrerReward')) || 0);
           const baseName =
             (extra.name || '').trim().slice(0, 60) ||
             (phone.includes('@') ? phone.split('@')[0] : `ইউজার ${phone.slice(-4)}`);
@@ -918,40 +943,165 @@ export function TelecomProvider({
           const shopName = (extra.shopName || '').trim().slice(0, 80);
           const refCode = Math.random().toString(36).slice(2, 8).toUpperCase();
 
-          await rtdbWriteSet(`users/${userUid}`, {
+          let referrerId = '';
+          let referrerDoc: Omit<UserProfile, 'id'> | null = null;
+          if (refBy) {
+            try {
+              const allUsers = await rtdbReadOnce<Record<string, Omit<UserProfile, 'id'>>>('users');
+              if (allUsers && typeof allUsers === 'object') {
+                const match = Object.entries(allUsers).find(
+                  ([id, u]) =>
+                    id !== userUid &&
+                    u &&
+                    typeof u === 'object' &&
+                    (u.refCode || '').trim().toUpperCase() === refBy
+                );
+                if (match) {
+                  referrerId = match[0];
+                  referrerDoc = match[1];
+                }
+              }
+            } catch (err) {
+              console.warn('referrer lookup failed:', err);
+            }
+          }
+
+          const hasValidReferrer = Boolean(referrerId && referrerDoc);
+          const appliedRefBy = hasValidReferrer ? refBy : '';
+          const activationBonus = hasValidReferrer ? refUserBonus : directBonus;
+
+          const newUserRtdb: Record<string, unknown> = {
             name: baseName,
             phone,
             role: 'user',
             agentStatus: applyAgent ? 'pending' : 'none',
-            fullAddress: fullAddress || undefined,
-            shopName: shopName || undefined,
-            agentAppliedAt: applyAgent ? serverTimestamp() : undefined,
             balance: 0,
-            bonus: signupBonus,
+            bonus: activationBonus,
             refCode,
-            refBy,
+            refBy: appliedRefBy,
             blocked: false,
             lastActiveAt: Date.now(),
             activityCount: 1,
             p2pTradesCount: 0,
             createdAt: serverTimestamp(),
-          });
+          };
+          if (fullAddress) newUserRtdb.fullAddress = fullAddress;
+          if (shopName) newUserRtdb.shopName = shopName;
+          if (applyAgent) newUserRtdb.agentAppliedAt = serverTimestamp();
 
-          if (refBy) {
-            try {
-              await rtdbWriteSet(`referrals/${userUid}`, {
+          await rtdbWriteSet(`users/${userUid}`, newUserRtdb);
+
+          const createdProfile: UserProfile = {
+            id: userUid,
+            name: baseName,
+            phone,
+            role: 'user',
+            agentStatus: applyAgent ? 'pending' : 'none',
+            ...(fullAddress ? { fullAddress } : {}),
+            ...(shopName ? { shopName } : {}),
+            balance: 0,
+            bonus: activationBonus,
+            refCode,
+            refBy: appliedRefBy,
+            blocked: false,
+            lastActiveAt: Date.now(),
+            activityCount: 1,
+            p2pTradesCount: 0,
+            createdAt: Date.now(),
+          };
+          setMe(createdProfile);
+          saveLocalSnapshot(`nottpay_cached_me_${userUid}`, createdProfile);
+          saveLocalSnapshot('nottpay_cached_last_me', createdProfile);
+
+          const postUpdates: Record<string, unknown> = {};
+          if (activationBonus > 0) {
+            const userLedgerKey = push(ref(rtdb, 'ledger')).key;
+            if (userLedgerKey) {
+              postUpdates[`ledger/${userLedgerKey}`] = {
                 uid: userUid,
-                refCode: refBy,
-                name: baseName,
-                phone: `${phone.slice(0, 3)}****${phone.slice(-3)}`,
+                type: 'bonus',
+                amount: activationBonus,
+                note: hasValidReferrer
+                  ? `রেফার কোড (${appliedRefBy}) অ্যাক্টিভেশন বোনাস`
+                  : `অ্যাকাউন্ট অ্যাক্টিভেশন বোনাস`,
                 createdAt: serverTimestamp(),
-              });
+              };
+            }
+          }
+
+          if (hasValidReferrer && referrerDoc) {
+            postUpdates[`referrals/${userUid}`] = {
+              uid: userUid,
+              refCode: appliedRefBy,
+              name: baseName,
+              phone: `${phone.slice(0, 3)}****${phone.slice(-3)}`,
+              rewardAmount: referrerRewardAmt,
+              createdAt: serverTimestamp(),
+            };
+
+            if (referrerRewardAmt > 0) {
+              postUpdates[`users/${referrerId}/balance`] =
+                (Number(referrerDoc.balance) || 0) + referrerRewardAmt;
+
+              const refLedgerKey = push(ref(rtdb, 'ledger')).key;
+              if (refLedgerKey) {
+                postUpdates[`ledger/${refLedgerKey}`] = {
+                  uid: referrerId,
+                  type: 'referral',
+                  amount: referrerRewardAmt,
+                  note: `রেফার শেয়ার পুরস্কার (${baseName})`,
+                  createdAt: serverTimestamp(),
+                };
+              }
+
+              const notifKey = push(ref(rtdb, `notifications/${referrerId}`)).key;
+              if (notifKey) {
+                postUpdates[`notifications/${referrerId}/${notifKey}`] = {
+                  type: 'referral_reward',
+                  title: 'রেফার বোনাস প্রাপ্তি!',
+                  body: `${baseName} আপনার রেফার কোড দিয়ে একাউন্ট একটিভ করায় আপনি ${formatTk(referrerRewardAmt)} পেয়েছেন!`,
+                  fromUid: userUid,
+                  fromName: baseName,
+                  read: false,
+                  createdAt: Date.now(),
+                };
+              }
+            }
+          }
+
+          if (Object.keys(postUpdates).length > 0) {
+            try {
+              await rtdbWriteUpdate('', postUpdates);
             } catch (error) {
               console.warn(
-                'referral creation skipped:',
-                buildDatabaseErrorInfo(error, OperationType.CREATE, `referrals/${userUid}`)
+                'activation bonus/referral side-effects error:',
+                buildDatabaseErrorInfo(error, OperationType.WRITE, `referrals/${userUid}`)
               );
             }
+          }
+
+          const isBn = langRef.current === 'bn';
+          if (hasValidReferrer && activationBonus > 0) {
+            toastRef.current(
+              isBn
+                ? `অভিনন্দন! রেফার কোড ব্যবহারে ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
+                : `Welcome! Received ${formatTk(activationBonus)} referral activation bonus!`,
+              'ok'
+            );
+          } else if (refBy && !hasValidReferrer) {
+            toastRef.current(
+              isBn
+                ? `রেফার কোড মেলেনি, অ্যাকাউন্ট একটিভে ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
+                : `Referral code not matched; received ${formatTk(activationBonus)} activation bonus!`,
+              'ok'
+            );
+          } else if (activationBonus > 0) {
+            toastRef.current(
+              isBn
+                ? `অভিনন্দন! অ্যাকাউন্ট একটিভ করায় ${formatTk(activationBonus)} বোনাস পেয়েছেন!`
+                : `Welcome! Received ${formatTk(activationBonus)} activation bonus!`,
+              'ok'
+            );
           }
         } catch (error) {
           console.warn(
@@ -1554,6 +1704,140 @@ export function TelecomProvider({
     );
     return () => unsub();
   }, [uid, me?.refCode]);
+
+  // Share Feed real-time subscription (when signed in)
+  useEffect(() => {
+    if (!uid) return;
+    let received = false;
+    const applyShareFeed = (val: unknown) => {
+      const list: ShareFeedItem[] =
+        val && typeof val === 'object'
+          ? Object.entries(val as Record<string, Omit<ShareFeedItem, 'id'>>)
+              .filter(([, item]) => item && typeof item === 'object')
+              .map(([id, item]) => ({ id, ...item } as ShareFeedItem))
+          : [];
+      list.sort((a, b) => {
+        const ms = (v: unknown) =>
+          typeof v === 'number'
+            ? v
+            : v && typeof v === 'object' && 'toMillis' in v && typeof (v as { toMillis: () => number }).toMillis === 'function'
+            ? (v as { toMillis: () => number }).toMillis()
+            : 0;
+        return ms(b.createdAt) - ms(a.createdAt);
+      });
+      const sliced = list.slice(0, 60);
+      setShareFeed(sliced);
+      saveLocalSnapshot('nottpay_cached_share_feed', sliced);
+    };
+
+    const unsub = onValue(
+      ref(rtdb, 'shareFeed'),
+      (snap) => {
+        received = true;
+        const rawVal = snap.val();
+        if (rawVal && typeof rawVal === 'object') {
+          saveOfflineCache('shareFeed', rawVal);
+        }
+        applyShareFeed(rawVal);
+      },
+      (error) => {
+        console.warn('shareFeed listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'shareFeed'));
+      }
+    );
+
+    const fbTimer = setTimeout(() => {
+      if (received) return;
+      void rtdbReadOnce('shareFeed')
+        .then((val) => {
+          if (!received) applyShareFeed(val);
+        })
+        .catch(() => {});
+    }, 2000);
+
+    return () => {
+      clearTimeout(fbTimer);
+      unsub();
+    };
+  }, [uid]);
+
+  const postToShareFeed = useCallback(
+    async (payload?: { message?: string; channel?: string; silent?: boolean }): Promise<boolean> => {
+      if (!uid || !me) {
+        toast(tr('আগে লগইন করুন', 'Please log in first'), 'err');
+        return false;
+      }
+      const postKey = push(ref(rtdb, 'shareFeed')).key;
+      if (!postKey) return false;
+      const cleanChannel = (payload?.channel || 'feed').trim().slice(0, 30);
+      const refBonusAmt = Number(cRef.current('refSignupBonus')) || 100000;
+      const defaultMsg = tr(
+        `NOTTPAY-তে আমার রেফার কোড (${me.refCode}) দিয়ে একাউন্ট খুললেই পাবেন ${formatTk(refBonusAmt)} বোনাস!`,
+        `Activate your NOTTPAY account with my referral code (${me.refCode}) and get ${formatTk(refBonusAmt)} bonus!`
+      );
+      const cleanMessage = (payload?.message || defaultMsg).trim().slice(0, 320);
+      if (!cleanMessage) return false;
+
+      const optimisticItem: ShareFeedItem = {
+        id: postKey,
+        uid,
+        userName: me.name || `User ${(me.phone || '').slice(-4)}`,
+        refCode: me.refCode || '',
+        message: cleanMessage,
+        channel: cleanChannel,
+        createdAt: Date.now(),
+      };
+
+      setShareFeed((prev) => {
+        const next = [optimisticItem, ...prev.filter((item) => item.id !== postKey)].slice(0, 60);
+        saveLocalSnapshot('nottpay_cached_share_feed', next);
+        return next;
+      });
+
+      try {
+        await rtdbWriteUpdate('', {
+          [`shareFeed/${postKey}`]: {
+            uid,
+            userName: me.name || `User ${(me.phone || '').slice(-4)}`,
+            refCode: me.refCode || '',
+            message: cleanMessage,
+            channel: cleanChannel,
+            createdAt: serverTimestamp(),
+          },
+          [`users/${uid}/lastActiveAt`]: Date.now(),
+        });
+        if (!payload?.silent) {
+          toast(tr('শেয়ার ফিডে পোস্ট হয়েছে!', 'Posted to Share Feed!'), 'ok');
+        }
+        return true;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('পোস্ট ব্যর্থ: ', 'Post failed: ') + msg, 'err');
+        return false;
+      }
+    },
+    [uid, me, toast, tr]
+  );
+
+  const deleteShareFeedPost = useCallback(
+    async (postId: string): Promise<boolean> => {
+      if (!uid || !postId) return false;
+      setShareFeed((prev) => {
+        const next = prev.filter((item) => item.id !== postId);
+        saveLocalSnapshot('nottpay_cached_share_feed', next);
+        return next;
+      });
+      try {
+        await rtdbWriteRemove(`shareFeed/${postId}`);
+        toast(tr('পোস্ট মুছে ফেলা হয়েছে', 'Post deleted'), 'ok');
+        return true;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('মুছতে ব্যর্থ: ', 'Delete failed: ') + msg, 'err');
+        return false;
+      }
+    },
+    [uid, toast, tr]
+  );
 
   const placeOrder = useCallback(
     async (payload: PlaceOrderPayload): Promise<string | null> => {
@@ -3455,6 +3739,11 @@ export function TelecomProvider({
     setSuccessModal,
     qrModalOpen,
     setQrModalOpen,
+    shareModalOpen,
+    setShareModalOpen,
+    shareFeed,
+    postToShareFeed,
+    deleteShareFeedPost,
     adminPassModalOpen,
     setAdminPassModalOpen,
     handleProfileAvatarClick,

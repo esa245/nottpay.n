@@ -51,6 +51,8 @@ export const DEF_SETTINGS: Required<
     | 'cashFeePercent'
     | 'cashFeeMin'
     | 'signupBonus'
+    | 'refSignupBonus'
+    | 'referrerReward'
     | 'refCommissionPercent'
     | 'agentDepositBonusPercent'
     | 'agentMinBuy'
@@ -97,7 +99,9 @@ export const DEF_SETTINGS: Required<
   sendFeeMin: 5,
   cashFeePercent: 1.85,
   cashFeeMin: 10,
-  signupBonus: 0,
+  signupBonus: 50000,
+  refSignupBonus: 100000,
+  referrerReward: 100000,
   refCommissionPercent: 1,
   agentDepositBonusPercent: 2,
   agentMinBuy: 500,

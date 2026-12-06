@@ -186,25 +186,34 @@ export function AdminPanelView() {
     cfg.siteName && cfg.siteName.trim().toLowerCase() === 'mytelecom'
       ? DEF_SETTINGS.siteName
       : cfg.siteName;
+  const legacySignupZero =
+    cfg.signupBonus === 0 && cfg.refSignupBonus === undefined && cfg.referrerReward === undefined;
+  const normalizedCfgPatch = useMemo<Partial<AppSettings>>(
+    () => ({
+      ...(normalizedCfgSiteName ? { siteName: normalizedCfgSiteName } : {}),
+      ...(legacySignupZero ? { signupBonus: DEF_SETTINGS.signupBonus } : {}),
+    }),
+    [normalizedCfgSiteName, legacySignupZero]
+  );
   const settingsDraft = useMemo<AppSettings>(
     () => ({
       ...DEF_SETTINGS,
       ...cfg,
-      ...(normalizedCfgSiteName ? { siteName: normalizedCfgSiteName } : {}),
+      ...normalizedCfgPatch,
       ...settingsEdits,
       features: {
         ...(cfg.features || {}),
         ...(settingsEdits.features || {}),
       },
     }),
-    [cfg, normalizedCfgSiteName, settingsEdits]
+    [cfg, normalizedCfgPatch, settingsEdits]
   );
   const setSettingsDraft = (updater: (prev: AppSettings) => AppSettings) => {
     setSettingsEdits((prev) =>
       updater({
         ...DEF_SETTINGS,
         ...cfg,
-        ...(normalizedCfgSiteName ? { siteName: normalizedCfgSiteName } : {}),
+        ...normalizedCfgPatch,
         ...prev,
         features: { ...(cfg.features || {}), ...(prev.features || {}) },
       })
@@ -2659,12 +2668,34 @@ export function AdminPanelView() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                  {tr('সাইনআপ বোনাস (৳)', 'Signup Bonus (৳)')}
+                  {tr('রেফার কোড ছাড়া অ্যাক্টিভ বোনাস (৳)', 'Direct Signup Bonus (No Code) (৳)')}
                 </label>
                 <input
                   type="number"
-                  value={settingsDraft.signupBonus ?? 0}
+                  value={settingsDraft.signupBonus ?? 50000}
                   onChange={(e) => setSettingsDraft((s) => ({ ...s, signupBonus: Number(e.target.value) }))}
+                  className="font-num w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
+                  {tr('রেফার কোডে অ্যাক্টিভ বোনাস (৳)', 'Referred User Bonus (৳)')}
+                </label>
+                <input
+                  type="number"
+                  value={settingsDraft.refSignupBonus ?? 100000}
+                  onChange={(e) => setSettingsDraft((s) => ({ ...s, refSignupBonus: Number(e.target.value) }))}
+                  className="font-num w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
+                  {tr('রেফার শেয়ার পুরস্কার (৳)', 'Referrer Share Reward (৳)')}
+                </label>
+                <input
+                  type="number"
+                  value={settingsDraft.referrerReward ?? 100000}
+                  onChange={(e) => setSettingsDraft((s) => ({ ...s, referrerReward: Number(e.target.value) }))}
                   className="font-num w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm"
                 />
               </div>

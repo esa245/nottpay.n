@@ -689,7 +689,7 @@ export function SupportView() {
 }
 
 export function ReferView() {
-  const { me, refs, ledger, C, tr, copyText } = useTelecom();
+  const { me, refs, ledger, C, tr, copyText, setShareModalOpen } = useTelecom();
 
   const shareLink = useMemo(() => {
     if (typeof window === 'undefined') return '';
@@ -704,6 +704,10 @@ export function ReferView() {
     [ledger]
   );
 
+  const referrerReward = Number(C('referrerReward')) || 0;
+  const refSignupBonus = Number(C('refSignupBonus')) || 0;
+  const signupBonus = Number(C('signupBonus')) || 0;
+
   return (
     <div className="pb-10">
       <InnerTopBar title={tr('পার্টনার / রেফার', 'Partner / Refer')} />
@@ -715,12 +719,20 @@ export function ReferView() {
         >
           <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
           <p className="relative z-10 text-sm text-white/90">
-            {tr('বন্ধুকে ইনভাইট করুন, আর্ন করুন', 'Invite Friends, Earn Commission')}
+            {tr('বন্ধুকে ইনভাইট করুন, আর্ন করুন', 'Invite Friends, Earn Rewards')}
           </p>
           <div className="relative z-10 my-2.5 font-num text-3xl font-bold tracking-[5px]">
             {me?.refCode || '---'}
           </div>
           <div className="relative z-10 flex flex-wrap justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-indigo-700 shadow-sm active:scale-95 transition-transform"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>{tr('শেয়ার', 'Share')}</span>
+            </button>
             <button
               type="button"
               onClick={() => me?.refCode && copyText(me.refCode)}
@@ -732,7 +744,7 @@ export function ReferView() {
             <button
               type="button"
               onClick={() => shareLink && copyText(shareLink)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-indigo-700 shadow-sm active:scale-95 transition-transform"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/20 border border-white/30 px-4 py-2 text-xs font-bold text-white shadow-sm active:scale-95 transition-transform"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>{tr('লিংক কপি', 'Copy Link')}</span>
@@ -751,7 +763,22 @@ export function ReferView() {
             <div className="font-num text-lg sm:text-2xl font-bold text-[var(--p)] break-all leading-tight">
               {formatTk(totalEarn)}
             </div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট কমিশন', 'Total Commission')}</div>
+            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট রেফার আয়', 'Total Earned')}</div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 space-y-2 text-xs sm:text-sm shadow-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/8 px-3 py-2">
+            <span className="text-[var(--text)]">{tr('শেয়ার বোনাস', 'Referrer')}</span>
+            <b className="font-num text-emerald-600 dark:text-emerald-400">{formatTk(referrerReward)}</b>
+          </div>
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-500/8 px-3 py-2">
+            <span className="text-[var(--text)]">{tr('রেফার কোডে অ্যাক্টিভ', 'With Code')}</span>
+            <b className="font-num text-indigo-600 dark:text-indigo-400">{formatTk(refSignupBonus)}</b>
+          </div>
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
+            <span className="text-[var(--muted)]">{tr('কোড ছাড়া অ্যাক্টিভ', 'Without Code')}</span>
+            <b className="font-num text-[var(--text)]">{formatTk(signupBonus)}</b>
           </div>
         </div>
 
@@ -805,6 +832,11 @@ export function MyUsersView() {
                     {r.phone} · {formatDate(r.createdAt, lang)}
                   </div>
                 </div>
+                {Number(r.rewardAmount) > 0 && (
+                  <span className="font-num text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                    +{formatTk(r.rewardAmount)}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -846,6 +878,7 @@ export function ProfileView() {
     toast,
     formatCurr,
     handleProfileAvatarClick,
+    setShareModalOpen,
   } = useTelecom();
 
   const isAgent = isAgentUser(me);
@@ -1110,26 +1143,35 @@ export function ProfileView() {
             <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate('#/refer')}
-            className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[var(--bg)] transition-colors"
-          >
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-              style={{
-                backgroundColor: 'color-mix(in srgb, #16a34a 14%, var(--card))',
-                color: '#16a34a',
-              }}
+          <div className="flex w-full items-center gap-3.5 px-4 py-3.5 hover:bg-[var(--bg)] transition-colors">
+            <button
+              type="button"
+              onClick={() => navigate('#/refer')}
+              className="flex flex-1 min-w-0 items-center gap-3.5 text-left"
             >
-              <Share2 className="h-5 w-5" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold">{tr('রেফার কোড', 'Referral Code')}</div>
-              <div className="font-num text-xs text-[var(--muted)]">{me?.refCode || ''}</div>
-            </div>
-            <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
-          </button>
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, #16a34a 14%, var(--card))',
+                  color: '#16a34a',
+                }}
+              >
+                <Share2 className="h-5 w-5" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold">{tr('রেফার কোড', 'Referral Code')}</div>
+                <div className="font-num text-xs text-[var(--muted)]">{me?.refCode || ''}</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              aria-label={tr('শেয়ার', 'Share')}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 active:scale-95 transition-transform shrink-0"
+            >
+              <Share2 className="h-4 w-4" />
+            </button>
+          </div>
 
           {/* Language Selector Row */}
           <div className="flex w-full items-center gap-3.5 px-4 py-3.5">

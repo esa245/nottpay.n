@@ -37,6 +37,9 @@ export function AuthScreen() {
   const [agBusy, setAgBusy] = useState(false);
 
   const signupBonus = Number(C('signupBonus')) || 0;
+  const refSignupBonus = Number(C('refSignupBonus')) || 0;
+  const referrerReward = Number(C('referrerReward')) || 0;
+  const hasRefCode = refCode.trim().length > 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -317,15 +320,28 @@ export function AuthScreen() {
             </button>
           </form>
 
-          {mode === 'register' && signupBonus > 0 && (
-            <div className="bonus-card mt-4 flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-bold shadow-xs">
-              <Gift className="h-4 w-4 shrink-0 text-[#008E3E]" />
-              <span>
-                {tr(
-                  `রেজিস্ট্রেশনে ${formatTk(signupBonus)} বোনাস পাবেন`,
-                  `Get ${formatTk(signupBonus)} welcome bonus on sign up`
-                )}
-              </span>
+          {mode === 'register' && (signupBonus > 0 || refSignupBonus > 0) && (
+            <div className="bonus-card mt-4 flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm shadow-xs">
+              <Gift className="h-4 w-4 shrink-0 mt-0.5 text-[#008E3E]" />
+              <div className="min-w-0 leading-snug">
+                <div className="font-bold">
+                  {hasRefCode
+                    ? tr(
+                        `রেফার কোডে একটিভ করলে ${formatTk(refSignupBonus)} বোনাস পাবেন!`,
+                        `Get ${formatTk(refSignupBonus)} bonus with referral code!`
+                      )
+                    : tr(
+                        `অ্যাকাউন্ট একটিভ করলে ${formatTk(signupBonus)} বোনাস পাবেন`,
+                        `Get ${formatTk(signupBonus)} activation bonus`
+                      )}
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold opacity-85">
+                  {tr(
+                    `রেফার কোডে ${formatTk(refSignupBonus)} · কোড ছাড়া ${formatTk(signupBonus)} · শেয়ার করলে ${formatTk(referrerReward)}`,
+                    `With ref code: ${formatTk(refSignupBonus)} · No code: ${formatTk(signupBonus)} · Share reward: ${formatTk(referrerReward)}`
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

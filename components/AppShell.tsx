@@ -28,6 +28,7 @@ import { AuthScreen } from './AuthScreen';
 import { HomeView } from './HomeView';
 import { LogoBox } from './BrandMedia';
 import { QrTransactionModal } from './QrTransaction';
+import { ShareFeedModal } from './ShareFeedModal';
 import { P2pChatSystemOverlay } from './P2pChatModal';
 import { PWAInstallButton } from './PwaComponents';
 import { OfferListView, OffersOperatorGrid } from './OffersView';
@@ -266,6 +267,8 @@ function TelecomContent() {
     setSuccessModal,
     qrModalOpen,
     setQrModalOpen,
+    shareModalOpen,
+    setShareModalOpen,
     prefillNumber,
     navigate,
   } = useTelecom();
@@ -477,6 +480,7 @@ function TelecomContent() {
       </AnimatePresence>
 
       <QrTransactionModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+      <ShareFeedModal open={shareModalOpen} onClose={() => setShareModalOpen(false)} />
       <P2pChatSystemOverlay />
     </>
   );
