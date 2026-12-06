@@ -350,6 +350,8 @@ export interface LedgerRecord {
     | 'refund'
     | 'referral'
     | 'adjust'
+    | 'admin_credit'
+    | 'admin_deduct'
     | 'cashback'
     | 'transfer_in'
     | 'agent_bonus'

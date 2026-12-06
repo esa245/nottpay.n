@@ -457,8 +457,8 @@ export function P2pChatSystemOverlay() {
 
                 {/* Partner Rate Pill */}
                 {partnerSummary && (partnerSummary.p2pSellOpen || partnerSummary.p2pBuyOpen) && (
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] px-3 py-1.5 text-[11px]">
-                    <span className="font-semibold text-[var(--muted)]">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] px-3 py-1.5 text-[11px] overflow-hidden">
+                    <span className="font-semibold text-[var(--muted)] min-w-0 [overflow-wrap:anywhere]">
                       {partnerSummary.p2pSellOpen
                         ? tr('সেল রেট', 'Sell Rate')
                         : tr('বাই রেট', 'Buy Rate')}
@@ -469,11 +469,11 @@ export function P2pChatSystemOverlay() {
                         {tr('আসল', 'Real')}
                       </strong>
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {resolveUserP2pAccounts(partnerSummary).map((acc) => (
                         <span
                           key={acc.id}
-                          className="font-num font-bold text-[var(--p)]"
+                          className="font-num font-bold text-[var(--p)] [overflow-wrap:anywhere]"
                         >
                           {acc.method}: {acc.accountNumber}
                         </span>
@@ -484,13 +484,13 @@ export function P2pChatSystemOverlay() {
 
                 {/* Pending Trade Strip Inside Chat */}
                 {pendingTradeWithPartner && (
-                  <div className="mt-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                  <div className="mt-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs space-y-2 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 min-w-0">
                         <Store className="h-3.5 w-3.5 shrink-0" />
                         <span>{tr('চলমান P2P ডিল (পেন্ডিং)', 'Active P2P Trade (Pending)')}</span>
                       </div>
-                      <span className="font-num font-bold text-[var(--text)]">
+                      <span className="font-num font-bold text-[var(--text)] min-w-0 [overflow-wrap:anywhere] text-right">
                         {formatTk(pendingTradeWithPartner.amount)} {tr('ওয়ালেট', 'Wallet')}
                         {pendingTradeWithPartner.realAmount
                           ? ` / ${formatTk(pendingTradeWithPartner.realAmount)} ${tr('আসল', 'Real')}`

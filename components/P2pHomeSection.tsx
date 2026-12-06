@@ -864,8 +864,8 @@ export function P2pHomeSection() {
                 </div>
 
                 {myAnyActive ? (
-                  <div className="font-num text-xs text-[var(--muted)] space-y-1">
-                    <div>
+                  <div className="font-num text-xs text-[var(--muted)] space-y-1 min-w-0">
+                    <div className="[overflow-wrap:anywhere]">
                       {tr('রেট:', 'Rate:')}{' '}
                       <strong className="text-[var(--text)]">
                         {formatTk(me?.p2pWalletPackage || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
@@ -1045,14 +1045,14 @@ export function P2pHomeSection() {
                       </div>
 
                       {/* Highlighted Real vs Wallet Rate */}
-                      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--card)] border border-[var(--line)] px-2.5 py-1 text-xs">
+                      <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[var(--card)] border border-[var(--line)] px-2.5 py-1 text-xs overflow-hidden">
                         <Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="font-num font-bold text-[var(--text)]">
+                        <span className="font-num font-bold text-[var(--text)] min-w-0 [overflow-wrap:anywhere]">
                           {formatTk(wPkg)} {tr('ওয়ালেট', 'Wallet')} = {formatTk(rPrice)}{' '}
                           {tr('আসল টাকা', 'Real Cash')}
                         </span>
                         {wPkg !== 1000 && (
-                          <span className="font-num text-[11px] text-[var(--muted)]">
+                          <span className="font-num text-[11px] text-[var(--muted)] [overflow-wrap:anywhere]">
                             ({tr('হাজারে', 'Per 1k')} ৳{u.p2pRate || Math.round((rPrice / wPkg) * 1000)})
                           </span>
                         )}
@@ -1104,11 +1104,11 @@ export function P2pHomeSection() {
                             {(u.p2pMethods || [defaultMethodName]).join(', ')} ({u.p2pAccountType || defaultAccType})
                           </span>
                         )}
-                        <span className="font-num">
+                        <span className="font-num [overflow-wrap:anywhere]">
                           · {tr('সীমা', 'Limit')}: {formatTk(u.p2pMin || 100)}–{formatTk(u.p2pMax || 10000)}
                         </span>
                         {u.p2pTotalStock ? (
-                          <span className="font-num">· {tr('স্টক', 'Stock')}: {formatTk(u.p2pTotalStock)}</span>
+                          <span className="font-num [overflow-wrap:anywhere]">· {tr('স্টক', 'Stock')}: {formatTk(u.p2pTotalStock)}</span>
                         ) : null}
                       </div>
 
@@ -1222,10 +1222,10 @@ export function P2pHomeSection() {
                   <form onSubmit={handleTradeSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
                     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-3.5 space-y-3">
                 {/* Rate Summary Banner */}
-                <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3 text-xs space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[var(--muted)]">{tr('নির্ধারিত রেট', 'Exchange Rate')}</span>
-                    <span className="font-num font-bold text-[var(--text)]">
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3 text-xs space-y-2 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[var(--muted)] shrink-0">{tr('নির্ধারিত রেট', 'Exchange Rate')}</span>
+                    <span className="font-num font-bold text-[var(--text)] min-w-0 text-right [overflow-wrap:anywhere]">
                       {formatTk(tradeTarget.p2pWalletPackage || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
                       {formatTk(tradeTarget.p2pRealPrice || tradeTargetRate)} {tr('আসল টাকা', 'Real Cash')}
                     </span>
@@ -1363,13 +1363,13 @@ export function P2pHomeSection() {
                     className="font-num w-full min-h-[44px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 text-sm outline-none focus:border-[var(--p)]"
                   />
                   {tradeWalletAmt > 0 && (
-                    <div className="mt-2 bonus-card rounded-xl px-3 py-2 text-xs font-extrabold flex items-center justify-between">
-                      <span>
+                    <div className="mt-2 bonus-card rounded-xl px-3 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 overflow-hidden">
+                      <span className="min-w-0">
                         {sideTab === 'buy'
                           ? tr('আপনাকে আসল টাকা পাঠাতে হবে:', 'Real Money to Pay:')
                           : tr('আপনি আসল টাকা পাবেন:', 'Real Money You Receive:')}
                       </span>
-                      <span className="font-num text-sm">{formatTk(tradeRealMoneyAmt)}</span>
+                      <span className="font-num text-sm min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(tradeRealMoneyAmt)}</span>
                     </div>
                   )}
                 </div>
@@ -1669,12 +1669,12 @@ export function P2pHomeSection() {
                     </div>
                   </div>
 
-                  <div className="bonus-card rounded-xl p-2.5 text-xs font-extrabold flex items-center justify-between gap-2">
-                    <span>
+                  <div className="bonus-card rounded-xl p-2.5 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 overflow-hidden">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       {formatTk(Number(walletPkgInput) || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
                       {formatTk(Number(realPriceInput) || 950)} {tr('আসল টাকা', 'Real Cash')}
                     </span>
-                    <span className="font-num text-[11px]">
+                    <span className="font-num text-[11px] shrink-0 [overflow-wrap:anywhere]">
                       {tr('হাজারে', 'Per 1k')} ৳{computedPer1kRate}
                     </span>
                   </div>
@@ -1693,17 +1693,17 @@ export function P2pHomeSection() {
 
                 {/* Step 4: Stock, Limits, Delivery & Rules */}
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4 text-[var(--p)]" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5 min-w-0">
+                      <ShieldCheck className="h-4 w-4 text-[var(--p)] shrink-0" />
                       <span>{tr('৪. স্টক, অর্ডার সীমা ও ডেলিভারি তথ্য', '4. Stock, Order Limits & Delivery')}</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setTotalStockInput(String(Math.max(100, Math.floor(me?.balance || 0))))}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--p)]"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--p)] max-w-full [overflow-wrap:anywhere] text-left"
                     >
-                      <Wallet className="h-3 w-3" />
+                      <Wallet className="h-3 w-3 shrink-0" />
                       <span>
                         {tr('মেইন ব্যালেন্স', 'Main Balance')} ({formatTk(me?.balance || 0)})
                       </span>
@@ -1895,42 +1895,42 @@ export function P2pHomeSection() {
                         key={t.id}
                         className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-2"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
+                        <div className="flex items-start justify-between gap-2 overflow-hidden">
+                          <div className="min-w-0 flex-1">
                             <div className="font-bold text-sm flex items-center gap-1.5">
                               {isSeller ? (
                                 <Store className="h-4 w-4 text-amber-500 shrink-0" />
                               ) : (
                                 <ArrowDownLeft className="h-4 w-4 text-emerald-500 shrink-0" />
                               )}
-                              <span>
+                              <span className="truncate">
                                 {isSeller ? tr('সেল ডেলিভারি', 'Sell Delivery') : tr('বাই রিকোয়েস্ট', 'Buy Request')} ·{' '}
                                 {otherName}
                               </span>
                             </div>
-                            <div className="font-num text-xs text-[var(--muted)] mt-0.5">
+                            <div className="font-num text-xs text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
                               {otherPhone} · {t.payMethod}
                               {t.trxId ? ` · TrxID: ${t.trxId}` : ''} · {formatDate(t.createdAt, lang)}
                             </div>
                             {t.realAmount !== undefined && (
-                              <div className="font-num text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                              <div className="font-num text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-0.5 [overflow-wrap:anywhere]">
                                 {tr('ওয়ালেট', 'Wallet')}: {formatTk(t.amount)} · {tr('আসল পেমেন্ট', 'Real Payment')}:{' '}
                                 {formatTk(t.realAmount)}
                               </div>
                             )}
                             {t.payNumber && (
-                              <div className="font-num text-xs text-[var(--muted)]">
+                              <div className="font-num text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                                 {tr('পেমেন্ট অ্যাকাউন্ট', 'Payment Account')}: {t.payNumber}
                               </div>
                             )}
                             {t.note && (
-                              <div className="text-xs text-[var(--text)] mt-0.5">
+                              <div className="text-xs text-[var(--text)] mt-0.5 [overflow-wrap:anywhere]">
                                 {t.note}
                               </div>
                             )}
                           </div>
-                          <div className="text-right shrink-0">
-                            <div className="font-num text-base font-bold">
+                          <div className="text-right shrink-0 max-w-[42%] [overflow-wrap:anywhere]">
+                            <div className="font-num text-sm sm:text-base font-bold">
                               {formatTk(t.amount)}
                             </div>
                             <div className={`text-xs font-bold ${statusColor}`}>

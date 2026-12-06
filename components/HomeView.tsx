@@ -40,6 +40,7 @@ import {
   FEATS,
   formatDate,
   formatTk,
+  getAdaptiveAmtClass,
   getFeatTitle,
   isActiveWindow,
   isAgentPending,
@@ -303,25 +304,30 @@ export function HomeView() {
               {isAgent && me?.shopName && (
                 <div className="text-[11px] text-white/85 truncate">{me.shopName}</div>
               )}
-              <button
-                type="button"
-                onClick={() => setShowBal((prev) => !prev)}
-                className="mt-1 inline-flex max-w-full items-center gap-2 rounded-2xl bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 text-xs sm:text-sm font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95 text-left"
-              >
-                <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
-                  style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                </span>
-                <span className="font-num min-w-0 break-all leading-snug max-w-[230px]">
-                  {showBal
-                    ? `${formatCurr(me?.balance || 0)}${
-                        me?.bonus ? ` + ${formatCurr(me.bonus)} ${tr('বোনাস', 'Bonus')}` : ''
-                      }`
-                    : tr('ট্যাপ করে ব্যালেন্স দেখুন', 'Tap for Balance')}
-                </span>
-              </button>
+              {(() => {
+                const balLabel = showBal
+                  ? `${formatCurr(me?.balance || 0)}${
+                      me?.bonus ? ` + ${formatCurr(me.bonus)} ${tr('বোনাস', 'Bonus')}` : ''
+                    }`
+                  : tr('ট্যাপ করে ব্যালেন্স দেখুন', 'Tap for Balance');
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setShowBal((prev) => !prev)}
+                    className={`mt-1 inline-flex max-w-full overflow-hidden items-center gap-2 rounded-2xl bg-white text-[var(--primary)] pl-2 pr-3.5 py-1.5 ${getAdaptiveAmtClass(balLabel, 'pill')} font-semibold shadow-md min-w-[165px] min-h-[36px] transition-transform active:scale-95 text-left`}
+                  >
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
+                      style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="font-num min-w-0 flex-1 [overflow-wrap:anywhere] leading-snug">
+                      {balLabel}
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -577,16 +583,16 @@ export function HomeView() {
               <button
                 type="button"
                 onClick={() => navigate('#/savings')}
-                className="w-full glass-card p-4 text-left hover:border-[var(--purple)] transition-all active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="w-full overflow-hidden glass-card p-4 text-left hover:border-[var(--purple)] transition-all active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
                     style={{ background: 'linear-gradient(135deg, #008E3E, #00C853)' }}
                   >
                     <PiggyBank className="h-6 w-6" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold text-[var(--text)]">
                       {tr(
                         `টাকা রাখলেই মাসিক ${savingsRate}% হারে বৃদ্ধি`,
@@ -594,7 +600,7 @@ export function HomeView() {
                       )}
                     </div>
                     {savingsStats.principal > 0 ? (
-                      <div className="font-num text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-1">
+                      <div className="font-num text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 [overflow-wrap:anywhere]">
                         <span>{tr('জমা:', 'Deposited:')}</span>
                         <strong className="text-[var(--text)]">{formatCurr(savingsStats.principal)}</strong>
                         <span>·</span>
@@ -793,24 +799,40 @@ export function HomeView() {
                           {formatDate(n.createdAt, lang)}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void markNotifRead(n.id);
-                          setNotifOpen(false);
-                          openP2pChatWith({
-                            uid: n.fromUid,
-                            name: n.fromName,
-                            phone: n.fromPhone || '',
-                            tradeId: n.tradeId,
-                          });
-                        }}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white"
-                        style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-                      >
-                        <MessageCircle className="h-3 w-3" />
-                        <span>{tr('চ্যাট', 'Chat')}</span>
-                      </button>
+                      {n.type === 'admin_balance' || n.type === 'referral_reward' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void markNotifRead(n.id);
+                            setNotifOpen(false);
+                            navigate('#/statement');
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white"
+                          style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                        >
+                          <Wallet className="h-3 w-3" />
+                          <span>{tr('হিসাব', 'Statement')}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void markNotifRead(n.id);
+                            setNotifOpen(false);
+                            openP2pChatWith({
+                              uid: n.fromUid,
+                              name: n.fromName,
+                              phone: n.fromPhone || '',
+                              tradeId: n.tradeId,
+                            });
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white"
+                          style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          <span>{tr('চ্যাট', 'Chat')}</span>
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

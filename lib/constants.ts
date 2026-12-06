@@ -227,6 +227,34 @@ export function formatTk(n: number | string | undefined | null): string {
   return '৳' + (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
+export function getAdaptiveAmtClass(
+  value: string | number,
+  variant: 'hero' | 'card' | 'compact' | 'pill' = 'card'
+): string {
+  const len = typeof value === 'string' ? value.length : formatTk(value).length;
+  if (variant === 'hero') {
+    if (len > 15) return 'text-base sm:text-xl';
+    if (len > 11) return 'text-lg sm:text-2xl';
+    if (len > 8) return 'text-xl sm:text-3xl';
+    return 'text-2xl sm:text-3xl';
+  }
+  if (variant === 'compact') {
+    if (len > 13) return 'text-[10px] sm:text-xs';
+    if (len > 9) return 'text-[11px] sm:text-xs';
+    if (len > 6) return 'text-xs sm:text-sm';
+    return 'text-sm sm:text-base';
+  }
+  if (variant === 'pill') {
+    if (len > 22) return 'text-[11px] sm:text-xs';
+    return 'text-xs sm:text-sm';
+  }
+  // 'card'
+  if (len > 14) return 'text-[11px] sm:text-sm';
+  if (len > 10) return 'text-xs sm:text-base';
+  if (len > 6) return 'text-sm sm:text-xl';
+  return 'text-lg sm:text-2xl';
+}
+
 export function tsMillis(ts: FirestoreTimestamp): number {
   if (!ts) return Date.now();
   if (typeof ts === 'object' && 'toMillis' in ts && typeof ts.toMillis === 'function') {

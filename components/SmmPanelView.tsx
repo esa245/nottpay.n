@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { ADMIN_EMAIL } from '@/lib/firebaseConfig';
-import { formatDate, formatTk, statusLabel } from '@/lib/constants';
+import { formatDate, formatTk, getAdaptiveAmtClass, statusLabel } from '@/lib/constants';
 import type { SmmServiceItem } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
@@ -298,19 +298,24 @@ export function SmmPanelView() {
             style={{ background: 'var(--neon-purple)' }}
           />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 overflow-hidden">
               <div className="flex items-center gap-2 text-xs text-white/80 font-medium">
                 <Wallet className="h-4 w-4 text-[var(--neon-green)] shrink-0" />
                 <span>{tr('আপনার SMM ওয়ালেট ব্যালেন্স', 'Your SMM Wallet Balance')}</span>
               </div>
-              <div className="mt-1 font-num text-2xl sm:text-3xl font-bold tracking-tight break-all leading-tight">
-                {formatTk(totalBalance)}
-              </div>
+              {(() => {
+                const totalStr = formatTk(totalBalance);
+                return (
+                  <div className={`mt-1 font-num ${getAdaptiveAmtClass(totalStr, 'hero')} font-bold tracking-tight [overflow-wrap:anywhere] leading-tight`}>
+                    {totalStr}
+                  </div>
+                );
+              })()}
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold break-all">
+                <span className="max-w-full rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold [overflow-wrap:anywhere]">
                   {tr('মেইন:', 'Main:')} {formatTk(me?.balance || 0)}
                 </span>
-                <span className="bonus-card rounded-lg px-2.5 py-0.5 font-num font-bold break-all">
+                <span className="bonus-card max-w-full rounded-lg px-2.5 py-0.5 font-num font-bold [overflow-wrap:anywhere]">
                   {tr('বোনাস:', 'Bonus:')} {formatTk(me?.bonus || 0)}
                 </span>
                 <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-num font-semibold">
@@ -607,23 +612,23 @@ export function SmmPanelView() {
                     </div>
 
                     {/* Live Cost & Remaining Balance Breakdown */}
-                    <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-1.5 text-xs">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--muted)]">{tr('মোট চার্জ', 'Total Charge')}</span>
-                        <span className="font-num font-bold text-sm text-[var(--text)]">
+                    <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-1.5 text-xs overflow-hidden">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[var(--muted)] shrink-0">{tr('মোট চার্জ', 'Total Charge')}</span>
+                        <span className="font-num font-bold text-sm text-[var(--text)] min-w-0 text-right [overflow-wrap:anywhere]">
                           {formatTk(estimatedCost)}
                         </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--muted)]">{tr('আপনার বর্তমান টাকা', 'Current Balance')}</span>
-                        <span className="font-num font-semibold text-[var(--text)]">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[var(--muted)] shrink-0">{tr('আপনার বর্তমান টাকা', 'Current Balance')}</span>
+                        <span className="font-num font-semibold text-[var(--text)] min-w-0 text-right [overflow-wrap:anywhere]">
                           {formatTk(totalBalance)}
                         </span>
                       </div>
-                      <div className="flex justify-between border-t border-[var(--line)] pt-1.5">
-                        <span className="text-[var(--muted)]">{tr('অর্ডার পরবর্তী ব্যালেন্স', 'Remaining Balance')}</span>
+                      <div className="flex justify-between gap-2 border-t border-[var(--line)] pt-1.5">
+                        <span className="text-[var(--muted)] shrink-0">{tr('অর্ডার পরবর্তী ব্যালেন্স', 'Remaining Balance')}</span>
                         <span
-                          className={`font-num font-bold ${
+                          className={`font-num font-bold min-w-0 text-right [overflow-wrap:anywhere] ${
                             insufficientBalance
                               ? 'text-red-600 dark:text-red-400'
                               : 'text-emerald-600 dark:text-emerald-400'
@@ -703,7 +708,7 @@ export function SmmPanelView() {
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="text-right shrink-0 max-w-[44%] [overflow-wrap:anywhere]">
                         <div className="font-num text-sm font-bold">{formatTk(o.total)}</div>
                         <div className={`text-xs font-bold ${stColor}`}>
                           {o.smmStatus || statusLabel(o.status, lang)}

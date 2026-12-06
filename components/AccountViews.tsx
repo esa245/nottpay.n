@@ -43,6 +43,7 @@ import {
 import {
   formatDate,
   formatTk,
+  getAdaptiveAmtClass,
   isAgentPending,
   isAgentUser,
   statusLabel,
@@ -134,6 +135,8 @@ export function StatementView() {
         refund: tr('রিফান্ড', 'Refund'),
         referral: tr('রেফারেল কমিশন', 'Referral Commission'),
         adjust: tr('এডমিন অ্যাডজাস্ট', 'Admin Adjustment'),
+        admin_credit: tr('এডমিন ব্যালেন্স যোগ', 'Admin Money Added'),
+        admin_deduct: tr('এডমিন ব্যালেন্স কর্তন', 'Admin Money Deducted'),
         cashback: tr('ক্যাশব্যাক', 'Cashback'),
         transfer_in: tr('ওয়ালেট প্রাপ্তি', 'Wallet Received'),
         agent_bonus: tr('এজেন্ট বোনাস', 'Agent Bonus'),
@@ -146,7 +149,7 @@ export function StatementView() {
         id: `led-${l.id}`,
         t: tsMillis(l.createdAt),
         icon: l.amount >= 0 ? 'gift' : 'out',
-        col: '#16a34a',
+        col: l.amount >= 0 ? '#16a34a' : '#dc2626',
         title: l.note || tr('অ্যাডজাস্টমেন্ট', 'Adjustment'),
         sub: subMap[l.type] || '',
         amt: l.amount || 0,
@@ -174,7 +177,7 @@ export function StatementView() {
                   : 'text-emerald-600 dark:text-emerald-400';
 
               return (
-                <div key={x.id} className="flex items-center gap-3 px-4 py-3.5">
+                <div key={x.id} className="flex items-center gap-3 px-4 py-3.5 overflow-hidden">
                   <div
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
                     style={{
@@ -202,16 +205,20 @@ export function StatementView() {
                     </div>
                   </div>
 
-                  <div
-                    className={`font-num text-sm sm:text-base font-bold shrink-0 ${
-                      x.amt >= 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-[var(--text)]'
-                    }`}
-                  >
-                    {x.amt >= 0 ? '+' : '-'}
-                    {formatTk(Math.abs(x.amt))}
-                  </div>
+                  {(() => {
+                    const amtStr = `${x.amt >= 0 ? '+' : '-'}${formatTk(Math.abs(x.amt))}`;
+                    return (
+                      <div
+                        className={`font-num ${getAdaptiveAmtClass(amtStr, 'compact')} max-w-[46%] text-right [overflow-wrap:anywhere] font-bold shrink-0 ${
+                          x.amt >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[var(--text)]'
+                        }`}
+                      >
+                        {amtStr}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -753,32 +760,37 @@ export function ReferView() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
-            <div className="font-num text-xl sm:text-2xl font-bold text-[var(--p)] break-all leading-tight">
+          <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-xs flex flex-col items-center justify-center">
+            <div className={`w-full font-num ${getAdaptiveAmtClass(String(refs.length), 'card')} font-bold text-[var(--p)] [overflow-wrap:anywhere] leading-tight`}>
               {refs.length}
             </div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট রেফার', 'Total Referrals')}</div>
+            <div className="mt-1 text-xs text-[var(--muted)]">{tr('মোট রেফার', 'Total Referrals')}</div>
           </div>
-          <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 text-center shadow-xs">
-            <div className="font-num text-lg sm:text-2xl font-bold text-[var(--p)] break-all leading-tight">
-              {formatTk(totalEarn)}
-            </div>
-            <div className="mt-0.5 text-xs text-[var(--muted)]">{tr('মোট রেফার আয়', 'Total Earned')}</div>
-          </div>
+          {(() => {
+            const earnStr = formatTk(totalEarn);
+            return (
+              <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-xs flex flex-col items-center justify-center">
+                <div className={`w-full font-num ${getAdaptiveAmtClass(earnStr, 'card')} font-bold text-[var(--p)] [overflow-wrap:anywhere] leading-tight`}>
+                  {earnStr}
+                </div>
+                <div className="mt-1 text-xs text-[var(--muted)]">{tr('মোট রেফার আয়', 'Total Earned')}</div>
+              </div>
+            );
+          })()}
         </div>
 
-        <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 space-y-2 text-xs sm:text-sm shadow-xs">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/8 px-3 py-2">
-            <span className="text-[var(--text)]">{tr('শেয়ার বোনাস', 'Referrer')}</span>
-            <b className="font-num text-emerald-600 dark:text-emerald-400">{formatTk(referrerReward)}</b>
+        <div className="rounded-2xl bg-[var(--card)] border border-[var(--line)] p-4 space-y-2 text-xs sm:text-sm shadow-xs overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/8 px-3 py-2">
+            <span className="text-[var(--text)] min-w-0">{tr('শেয়ার বোনাস', 'Referrer')}</span>
+            <b className="font-num text-emerald-600 dark:text-emerald-400 [overflow-wrap:anywhere] text-right">{formatTk(referrerReward)}</b>
           </div>
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-500/8 px-3 py-2">
-            <span className="text-[var(--text)]">{tr('রেফার কোডে অ্যাক্টিভ', 'With Code')}</span>
-            <b className="font-num text-indigo-600 dark:text-indigo-400">{formatTk(refSignupBonus)}</b>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-500/8 px-3 py-2">
+            <span className="text-[var(--text)] min-w-0">{tr('রেফার কোডে অ্যাক্টিভ', 'With Code')}</span>
+            <b className="font-num text-indigo-600 dark:text-indigo-400 [overflow-wrap:anywhere] text-right">{formatTk(refSignupBonus)}</b>
           </div>
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
-            <span className="text-[var(--muted)]">{tr('কোড ছাড়া অ্যাক্টিভ', 'Without Code')}</span>
-            <b className="font-num text-[var(--text)]">{formatTk(signupBonus)}</b>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
+            <span className="text-[var(--muted)] min-w-0">{tr('কোড ছাড়া অ্যাক্টিভ', 'Without Code')}</span>
+            <b className="font-num text-[var(--text)] [overflow-wrap:anywhere] text-right">{formatTk(signupBonus)}</b>
           </div>
         </div>
 
@@ -833,7 +845,7 @@ export function MyUsersView() {
                   </div>
                 </div>
                 {Number(r.rewardAmount) > 0 && (
-                  <span className="font-num text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="font-num text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0 max-w-[44%] text-right [overflow-wrap:anywhere]">
                     +{formatTk(r.rewardAmount)}
                   </span>
                 )}
@@ -991,22 +1003,16 @@ export function ProfileView() {
           {(() => {
             const balStr = formatCurr(me?.balance);
             const bonusStr = formatCurr(me?.bonus);
-            const getBalSize = (str: string) =>
-              str.length > 16
-                ? 'text-xs sm:text-base'
-                : str.length > 11
-                ? 'text-sm sm:text-lg'
-                : 'text-lg sm:text-2xl';
             return (
               <>
                 <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-sm flex flex-col items-center justify-center">
-                  <div className={`w-full font-num ${getBalSize(balStr)} font-bold text-[var(--p)] break-all leading-tight`}>
+                  <div className={`w-full font-num ${getAdaptiveAmtClass(balStr, 'card')} font-bold text-[var(--p)] [overflow-wrap:anywhere] leading-tight`}>
                     {balStr}
                   </div>
                   <div className="mt-1 text-xs text-[var(--muted)]">{tr('মেইন ব্যালেন্স', 'Main Balance')}</div>
                 </div>
                 <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--card)] border border-[var(--line)] p-3.5 sm:p-4 text-center shadow-sm flex flex-col items-center justify-center">
-                  <div className={`w-full font-num ${getBalSize(bonusStr)} font-bold text-[var(--p)] break-all leading-tight`}>
+                  <div className={`w-full font-num ${getAdaptiveAmtClass(bonusStr, 'card')} font-bold text-[var(--p)] [overflow-wrap:anywhere] leading-tight`}>
                     {bonusStr}
                   </div>
                   <div className="mt-1 text-xs text-[var(--muted)]">{tr('বোনাস ওয়ালেট', 'Bonus Wallet')}</div>

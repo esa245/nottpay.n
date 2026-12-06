@@ -6,6 +6,7 @@ import { ChevronRight, Gift, Sparkles, Star, TrendingUp, X } from 'lucide-react'
 import {
   bestCampaign,
   formatTk,
+  getAdaptiveAmtClass,
   getEffectiveOfferPrice,
   getOfferCatLabel,
   isAgentUser,
@@ -347,15 +348,20 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 max-w-[44%] [overflow-wrap:anywhere]">
                     {isAgent && o.agentPrice && o.agentPrice < o.price && (
                       <div className="font-num text-[11px] line-through text-[var(--muted)]">
                         {formatTk(o.price)}
                       </div>
                     )}
-                    <div className="font-num text-lg font-bold text-[var(--p)]">
-                      {formatTk(effPrice)}
-                    </div>
+                    {(() => {
+                      const effStr = formatTk(effPrice);
+                      return (
+                        <div className={`font-num ${getAdaptiveAmtClass(effStr, 'compact')} font-bold text-[var(--p)]`}>
+                          {effStr}
+                        </div>
+                      );
+                    })()}
                     {savings > 0 && (
                       <div className="font-num text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                         {tr(`সাশ্রয় ${formatTk(savings)}`, `Save ${formatTk(savings)}`)}
@@ -442,30 +448,30 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
                 />
               </div>
 
-              <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 text-sm space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">
+              <div className="mt-4 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 text-sm space-y-1.5 overflow-hidden">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--muted)] shrink-0">
                     {isAgent && selectedOffer.agentPrice
                       ? tr('এজেন্ট পাইকারি মূল্য', 'Agent Wholesale Price')
                       : tr('অফার মূল্য', 'Offer Price')}
                   </span>
-                  <span className="font-num font-semibold">{formatTk(selectedPrice)}</span>
+                  <span className="font-num font-semibold min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(selectedPrice)}</span>
                 </div>
                 {isAgent && selectedOffer.agentCommission ? (
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                    <span>{tr('এজেন্ট কমিশন (সফল হলে)', 'Agent Commission (on success)')}</span>
-                    <span className="font-num font-semibold">+{formatTk(selectedOffer.agentCommission)}</span>
+                  <div className="flex justify-between gap-2 text-emerald-600 dark:text-emerald-400">
+                    <span className="shrink-0">{tr('এজেন্ট কমিশন (সফল হলে)', 'Agent Commission (on success)')}</span>
+                    <span className="font-num font-semibold min-w-0 text-right [overflow-wrap:anywhere]">+{formatTk(selectedOffer.agentCommission)}</span>
                   </div>
                 ) : null}
-                <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{tr('আপনার ব্যালেন্স', 'Your Balance')}</span>
-                  <span className="font-num font-semibold">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--muted)] shrink-0">{tr('আপনার ব্যালেন্স', 'Your Balance')}</span>
+                  <span className="font-num font-semibold min-w-0 text-right [overflow-wrap:anywhere]">
                     {formatTk((me?.balance || 0) + (me?.bonus || 0))}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-dashed border-[var(--line)] pt-2 font-bold text-[var(--p)] text-base">
-                  <span>{tr('মোট পরিশোধ', 'Total Payable')}</span>
-                  <span className="font-num">{formatTk(selectedPrice)}</span>
+                <div className="flex justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 font-bold text-[var(--p)] text-base">
+                  <span className="shrink-0">{tr('মোট পরিশোধ', 'Total Payable')}</span>
+                  <span className="font-num min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(selectedPrice)}</span>
                 </div>
               </div>
 

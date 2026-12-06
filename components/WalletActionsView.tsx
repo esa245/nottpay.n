@@ -20,6 +20,7 @@ import { ADMIN_EMAIL } from '@/lib/firebaseConfig';
 import {
   bestCampaign,
   formatTk,
+  getAdaptiveAmtClass,
   getSvcConfig,
   isActiveWindow,
   isAgentUser,
@@ -255,18 +256,25 @@ export function RechargeView() {
       <form onSubmit={handleSubmit} className="max-w-lg mx-auto p-4 md:p-6 space-y-4">
         {/* Wallet Balance + Live API Status Card */}
         <div
-          className="rounded-2xl p-4 text-white shadow-md flex items-center justify-between gap-3"
+          className="rounded-2xl p-4 text-white shadow-md flex flex-wrap items-center justify-between gap-3 overflow-hidden"
           style={{
             background: 'linear-gradient(135deg, var(--primary-dark), var(--primary), var(--purple))',
           }}
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[11px] text-white/80 font-medium">
-              <Wallet className="h-3.5 w-3.5 text-[var(--neon-green)]" />
+              <Wallet className="h-3.5 w-3.5 text-[var(--neon-green)] shrink-0" />
               <span>{tr('আপনার ওয়ালেট ব্যালেন্স', 'Your Wallet Balance')}</span>
             </div>
-            <div className="font-num text-2xl font-bold mt-0.5">{formatTk(totalBalance)}</div>
-            <div className="font-num text-[11px] text-white/80 mt-0.5">
+            {(() => {
+              const totalStr = formatTk(totalBalance);
+              return (
+                <div className={`font-num ${getAdaptiveAmtClass(totalStr, 'card')} font-bold mt-0.5 [overflow-wrap:anywhere] leading-tight`}>
+                  {totalStr}
+                </div>
+              );
+            })()}
+            <div className="font-num text-[11px] text-white/80 mt-0.5 [overflow-wrap:anywhere]">
               {tr('মেইন', 'Main')}: {formatTk(me?.balance || 0)} · {tr('বোনাস', 'Bonus')}:{' '}
               {formatTk(me?.bonus || 0)}
             </div>
@@ -626,18 +634,18 @@ export function SendMoneyView({ kind }: { kind: 'send' | 'cash' }) {
           />
         </div>
 
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5 text-sm space-y-1.5">
-          <div className="flex justify-between">
-            <span className="text-[var(--muted)]">{tr('পরিমাণ', 'Amount')}</span>
-            <span className="font-num font-bold">{formatTk(numAmount)}</span>
+        <div className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-3.5 text-sm space-y-1.5 overflow-hidden">
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--muted)] shrink-0">{tr('পরিমাণ', 'Amount')}</span>
+            <span className="font-num font-bold min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(numAmount)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-[var(--muted)]">{tr('ফি', 'Fee')}</span>
-            <span className="font-num font-bold">{tr('৳0 (অটো ফ্রি)', '৳0 (Instant Free)')}</span>
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--muted)] shrink-0">{tr('ফি', 'Fee')}</span>
+            <span className="font-num font-bold min-w-0 text-right [overflow-wrap:anywhere]">{tr('৳0 (অটো ফ্রি)', '৳0 (Instant Free)')}</span>
           </div>
-          <div className="flex justify-between border-t border-dashed border-[var(--line)] pt-2 text-base font-bold text-[var(--p)]">
-            <span>{tr('মোট কাটা হবে', 'Total Deducted')}</span>
-            <span className="font-num">{formatTk(numAmount)}</span>
+          <div className="flex justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 text-base font-bold text-[var(--p)]">
+            <span className="shrink-0">{tr('মোট কাটা হবে', 'Total Deducted')}</span>
+            <span className="font-num min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(numAmount)}</span>
           </div>
         </div>
 

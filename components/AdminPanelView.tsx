@@ -16,8 +16,10 @@ import {
   LayoutDashboard,
   MapPin,
   MessageSquareText,
+  Minus,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   Shield,
   ShoppingBag,
@@ -55,6 +57,7 @@ import {
   FEATS,
   formatDate,
   formatTk,
+  getAdaptiveAmtClass,
   getFeatTitle,
   isAgentPending,
   isAgentUser,
@@ -127,6 +130,7 @@ export function AdminPanelView() {
   const [agentSearch, setAgentSearch] = useState('');
   const [agentFilter, setAgentFilter] = useState<'all' | 'pending' | 'approved'>('all');
   const [userSearch, setUserSearch] = useState('');
+  const [quickBalanceSearch, setQuickBalanceSearch] = useState('');
 
   // Support Analysis Modal & Screenshot Lightbox
   const [activeTicket, setActiveTicket] = useState<SupportTicketRecord | null>(null);
@@ -134,9 +138,10 @@ export function AdminPanelView() {
   const [ticketAnalysisDraft, setTicketAnalysisDraft] = useState('');
   const [zoomScreenshot, setZoomScreenshot] = useState<string | null>(null);
 
-  // Balance Adjust Modal
+  // Balance Add / Deduct Modal
   const [adjustUser, setAdjustUser] = useState<UserProfile | null>(null);
-  const [adjustWallet, setAdjustWallet] = useState<'balance' | 'bonus'>('balance');
+  const [adjustMode, setAdjustMode] = useState<'add' | 'deduct'>('add');
+  const [adjustWallet, setAdjustWallet] = useState<'balance' | 'bonus' | 'savingsBalance'>('balance');
   const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustNote, setAdjustNote] = useState('');
 
@@ -479,6 +484,20 @@ export function AdminPanelView() {
     });
   }, [regularUsers, userSearch]);
 
+  const quickBalanceMatches = useMemo(() => {
+    const q = quickBalanceSearch.trim().toLowerCase();
+    const pool = allUsers.filter((u) => {
+      if (!q) return true;
+      return (
+        (u.name || '').toLowerCase().includes(q) ||
+        (u.phone || '').includes(q) ||
+        (u.refCode || '').toLowerCase().includes(q) ||
+        (u.shopName || '').toLowerCase().includes(q)
+      );
+    });
+    return pool.slice(0, q ? 8 : 4);
+  }, [allUsers, quickBalanceSearch]);
+
   const handleAdminSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const raw = adminEmailOrPhone.trim();
@@ -784,37 +803,128 @@ export function AdminPanelView() {
     }
   };
 
+  const openBalanceModal = (
+    target: UserProfile,
+    mode: 'add' | 'deduct',
+    defaultNote = ''
+  ) => {
+    setAdjustUser(target);
+    setAdjustMode(mode);
+    setAdjustWallet('balance');
+    setAdjustAmount('');
+    setAdjustNote(defaultNote);
+  };
+
   const handleAdjustBalance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjustUser) return;
-    const delta = Number(adjustAmount);
-    if (!delta || Number.isNaN(delta)) {
-      toast(tr('সঠিক পরিমাণ দিন (+ বা -)', 'Enter a valid amount (+ or -)'), 'err');
+    const rawNum = Number(adjustAmount);
+    const cleanAmount = Math.abs(rawNum);
+    if (!cleanAmount || Number.isNaN(cleanAmount) || !Number.isFinite(cleanAmount)) {
+      toast(tr('সঠিক টাকার পরিমাণ দিন', 'Enter a valid amount'), 'err');
       return;
     }
+
+    const currentVal =
+      adjustWallet === 'balance'
+        ? Number(adjustUser.balance) || 0
+        : adjustWallet === 'bonus'
+        ? Number(adjustUser.bonus) || 0
+        : Number(adjustUser.savingsBalance) || 0;
+
+    if (adjustMode === 'deduct' && cleanAmount > currentVal) {
+      toast(
+        tr(
+          `এই ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (বর্তমান: ${formatTk(currentVal)})`,
+          `Insufficient balance in this wallet (Current: ${formatTk(currentVal)})`
+        ),
+        'err'
+      );
+      return;
+    }
+
+    const delta = adjustMode === 'add' ? cleanAmount : -cleanAmount;
+    const nextVal = Math.max(0, Math.round((currentVal + delta) * 100) / 100);
+    const walletLabelBn =
+      adjustWallet === 'balance'
+        ? 'মেইন ব্যালেন্স'
+        : adjustWallet === 'bonus'
+        ? 'বোনাস'
+        : 'সেভিংস';
+    const walletLabelEn =
+      adjustWallet === 'balance'
+        ? 'Main Balance'
+        : adjustWallet === 'bonus'
+        ? 'Bonus'
+        : 'Savings';
+
+    const finalNote =
+      adjustNote.trim() ||
+      (adjustMode === 'add'
+        ? tr(`এডমিন টাকা দিয়েছে (${walletLabelBn})`, `Admin Added Money (${walletLabelEn})`)
+        : tr(`এডমিন টাকা কেটেছে (${walletLabelBn})`, `Admin Deducted Money (${walletLabelEn})`));
+
     setBusyId(adjustUser.id);
     try {
-      const currentVal = adjustWallet === 'balance' ? adjustUser.balance || 0 : adjustUser.bonus || 0;
       const updates: Record<string, unknown> = {
-        [`users/${adjustUser.id}/${adjustWallet}`]: Math.max(0, currentVal + delta),
+        [`users/${adjustUser.id}/${adjustWallet}`]: nextVal,
       };
       const ledgerKey = push(ref(rtdb, 'ledger')).key;
       if (ledgerKey) {
         updates[`ledger/${ledgerKey}`] = {
           uid: adjustUser.id,
-          type: 'adjust',
+          type: adjustMode === 'add' ? 'admin_credit' : 'admin_deduct',
           amount: delta,
-          note:
-            adjustNote.trim() ||
-            tr(
-              `এডমিন অ্যাডজাস্ট (${adjustWallet === 'balance' ? 'মেইন' : 'বোনাস'})`,
-              `Admin Adjustment (${adjustWallet === 'balance' ? 'Main' : 'Bonus'})`
-            ),
+          note: finalNote,
           createdAt: serverTimestamp(),
         };
       }
+      const notifKey = push(ref(rtdb, `notifications/${adjustUser.id}`)).key;
+      if (notifKey) {
+        updates[`notifications/${adjustUser.id}/${notifKey}`] = {
+          type: 'admin_balance',
+          title:
+            adjustMode === 'add'
+              ? tr('একাউন্টে টাকা যোগ হয়েছে', 'Money Added to Account')
+              : tr('একাউন্ট থেকে টাকা কাটা হয়েছে', 'Money Deducted from Account'),
+          body:
+            adjustMode === 'add'
+              ? tr(
+                  `এডমিন আপনার ${walletLabelBn}-এ ${formatTk(cleanAmount)} দিয়েছেন। (${finalNote})`,
+                  `Admin added ${formatTk(cleanAmount)} to your ${walletLabelEn}. (${finalNote})`
+                )
+              : tr(
+                  `এডমিন আপনার ${walletLabelBn} থেকে ${formatTk(cleanAmount)} কেটে নিয়েছেন। (${finalNote})`,
+                  `Admin deducted ${formatTk(cleanAmount)} from your ${walletLabelEn}. (${finalNote})`
+                ),
+          fromUid: uid || 'admin',
+          fromName: tr('এডমিন', 'Admin'),
+          read: false,
+          createdAt: Date.now(),
+        };
+      }
+
       await rtdbWriteUpdate('', updates);
-      toast(tr('ব্যালেন্স আপডেট হয়েছে', 'Balance updated'), 'ok');
+      setAllUsers((prev) => {
+        const nextList = prev.map((item) =>
+          item.id === adjustUser.id ? { ...item, [adjustWallet]: nextVal } : item
+        );
+        saveLocalSnapshot('nottpay_admin_users', nextList);
+        return nextList;
+      });
+
+      toast(
+        adjustMode === 'add'
+          ? tr(
+              `${adjustUser.name}-কে ${formatTk(cleanAmount)} দেওয়া হয়েছে`,
+              `Added ${formatTk(cleanAmount)} to ${adjustUser.name}`
+            )
+          : tr(
+              `${adjustUser.name} থেকে ${formatTk(cleanAmount)} কাটা হয়েছে`,
+              `Deducted ${formatTk(cleanAmount)} from ${adjustUser.name}`
+            ),
+        'ok'
+      );
       setAdjustUser(null);
       setAdjustAmount('');
       setAdjustNote('');
@@ -1330,6 +1440,88 @@ export function AdminPanelView() {
               </button>
             </div>
 
+            {/* Quick Give / Deduct Balance Control */}
+            <div className="rounded-3xl bg-[var(--card)] border border-[var(--line)] p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-9 w-9 rounded-xl bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)] grid place-items-center shrink-0">
+                    <Wallet className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-bold">
+                      {tr('সরাসরি টাকা দিন / টাকা কাটুন', 'Direct Add / Deduct User Money')}
+                    </h2>
+                    <p className="text-[11px] text-[var(--muted)]">
+                      {tr(
+                        'যেকোনো ইউজার বা এজেন্ট খুঁজে সরাসরি ব্যালেন্স যোগ করুন অথবা কেটে নিন',
+                        'Find any user or agent to immediately credit or deduct balance'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="h-4 w-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={quickBalanceSearch}
+                  onChange={(e) => setQuickBalanceSearch(e.target.value)}
+                  placeholder={tr(
+                    'নাম, মোবাইল নম্বর বা রেফার কোড লিখে খুঁজুন...',
+                    'Search by name, phone number, or referral code...'
+                  )}
+                  className="w-full min-h-[42px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] pl-10 pr-4 text-sm outline-none focus:border-[var(--p)]"
+                />
+              </div>
+
+              {quickBalanceMatches.length > 0 && (
+                <div className="divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--bg)] overflow-hidden">
+                  {quickBalanceMatches.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-xs sm:text-sm flex flex-wrap items-center gap-1.5">
+                          <span className="truncate">{u.name}</span>
+                          <span className="font-num text-[11px] text-[var(--muted)]">({u.phone})</span>
+                          {isAgentUser(u) && (
+                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                              {tr('এজেন্ট', 'Agent')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-num text-[11px] text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
+                          {tr('মেইন:', 'Main:')} <strong className="text-[var(--text)]">{formatTk(u.balance)}</strong> ·{' '}
+                          {tr('বোনাস:', 'Bonus:')} {formatTk(u.bonus)}
+                          {u.savingsBalance ? ` · ${tr('সেভিংস:', 'Savings:')} ${formatTk(u.savingsBalance)}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openBalanceModal(u, 'add')}
+                          className="inline-flex items-center gap-1 min-h-[34px] rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>{tr('টাকা দিন', 'Add')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openBalanceModal(u, 'deduct')}
+                          className="inline-flex items-center gap-1 min-h-[34px] rounded-xl bg-rose-600 px-3 text-xs font-bold text-white shadow-xs"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                          <span>{tr('টাকা কাটুন', 'Deduct')}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {pendingAgentUsers.length > 0 && (
               <div className="rounded-3xl bg-[var(--card)] border border-amber-500/40 p-5 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1741,7 +1933,7 @@ export function AdminPanelView() {
                             {tr('দোকান:', 'Business:')} {u.shopName}
                           </div>
                         )}
-                        <div className="font-num text-xs text-[var(--muted)] mt-0.5">
+                        <div className="font-num text-xs text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
                           {u.phone} · {tr('মেইন:', 'Main:')} {formatTk(u.balance)} · {tr('বোনাস:', 'Bonus:')} {formatTk(u.bonus)}
                           {u.savingsBalance ? ` · ${tr('সেভিংস:', 'Savings:')} ${formatTk(u.savingsBalance)}` : ''} ·{' '}
                           {tr('কোড:', 'Code:')} {u.refCode}
@@ -1782,16 +1974,19 @@ export function AdminPanelView() {
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setAdjustUser(u);
-                            setAdjustWallet('balance');
-                            setAdjustAmount('');
-                            setAdjustNote('');
-                          }}
-                          className="inline-flex items-center gap-1 min-h-[36px] rounded-xl border border-[var(--p)] px-3 text-xs font-bold text-[var(--p)]"
+                          onClick={() => openBalanceModal(u, 'add')}
+                          className="inline-flex items-center gap-1 min-h-[36px] rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white"
                         >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                          <span>{tr('ব্যালেন্স অ্যাডজাস্ট', 'Adjust Balance')}</span>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>{tr('টাকা দিন', 'Add Money')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openBalanceModal(u, 'deduct')}
+                          className="inline-flex items-center gap-1 min-h-[36px] rounded-xl bg-rose-600 px-3 text-xs font-bold text-white"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                          <span>{tr('টাকা কাটুন', 'Deduct Money')}</span>
                         </button>
                         <button
                           type="button"
@@ -1880,7 +2075,7 @@ export function AdminPanelView() {
                           <span>{tr('ঠিকানা:', 'Address:')} {u.fullAddress}</span>
                         </div>
                       )}
-                      <div className="font-num text-xs text-[var(--muted)] mt-0.5">
+                      <div className="font-num text-xs text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
                         {u.phone} · {tr('মেইন:', 'Main:')} {formatTk(u.balance)} · {tr('বোনাস:', 'Bonus:')} {formatTk(u.bonus)}
                         {u.savingsBalance ? ` · ${tr('সেভিংস:', 'Savings:')} ${formatTk(u.savingsBalance)}` : ''} ·{' '}
                         {tr('কোড:', 'Code:')} {u.refCode}
@@ -1898,16 +2093,19 @@ export function AdminPanelView() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setAdjustUser(u);
-                          setAdjustWallet('balance');
-                          setAdjustAmount('');
-                          setAdjustNote('');
-                        }}
-                        className="inline-flex items-center gap-1 min-h-[36px] rounded-xl border border-[var(--p)] px-3 text-xs font-bold text-[var(--p)]"
+                        onClick={() => openBalanceModal(u, 'add')}
+                        className="inline-flex items-center gap-1 min-h-[36px] rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        <span>{tr('ব্যালেন্স অ্যাডজাস্ট', 'Adjust Balance')}</span>
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>{tr('টাকা দিন', 'Add Money')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openBalanceModal(u, 'deduct')}
+                        className="inline-flex items-center gap-1 min-h-[36px] rounded-xl bg-rose-600 px-3 text-xs font-bold text-white"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                        <span>{tr('টাকা কাটুন', 'Deduct Money')}</span>
                       </button>
                       <button
                         type="button"
@@ -3118,7 +3316,7 @@ export function AdminPanelView() {
                             {t.subject}
                           </div>
                         )}
-                        <div className="font-num text-[11px] text-[var(--muted)] mt-0.5">
+                        <div className="font-num text-[11px] text-[var(--muted)] mt-0.5 [overflow-wrap:anywhere]">
                           {tr('জমা:', 'Submitted:')} {formatDate(t.createdAt, lang)} ·{' '}
                           {tr('মেইন ব্যালেন্স:', 'Main:')} {formatTk(u?.balance || 0)} ·{' '}
                           {tr('বোনাস:', 'Bonus:')} {formatTk(u?.bonus || 0)}
@@ -3234,23 +3432,42 @@ export function AdminPanelView() {
                         </span>
                       </button>
                       {u && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdjustUser(u);
-                            setAdjustAmount('');
-                            setAdjustNote(
-                              tr(
-                                `সাপোর্ট টিকিট (${t.category}) সমাধান`,
-                                `Support ticket (${t.category}) resolution`
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openBalanceModal(
+                                u,
+                                'add',
+                                tr(
+                                  `সাপোর্ট টিকিট (${t.category}) সমাধান`,
+                                  `Support ticket (${t.category}) resolution`
+                                )
                               )
-                            );
-                          }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-xs font-bold hover:border-[var(--p)]"
-                        >
-                          <Wallet className="h-3.5 w-3.5 text-[var(--p)]" />
-                          <span>{tr('ব্যালেন্স অ্যাডজাস্ট', 'Adjust Balance')}</span>
-                        </button>
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>{tr('টাকা দিন', 'Add Money')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openBalanceModal(
+                                u,
+                                'deduct',
+                                tr(
+                                  `সাপোর্ট টিকিট (${t.category}) সমন্বয়`,
+                                  `Support ticket (${t.category}) deduction`
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                            <span>{tr('টাকা কাটুন', 'Deduct Money')}</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -3425,75 +3642,300 @@ export function AdminPanelView() {
         </div>
       )}
 
-      {/* Adjust Balance Modal */}
-      {adjustUser && (
-        <div
-          onClick={() => setAdjustUser(null)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
-        >
+      {/* Add / Deduct Balance Modal */}
+      {adjustUser && (() => {
+        const walletBalance =
+          adjustWallet === 'balance'
+            ? Number(adjustUser.balance) || 0
+            : adjustWallet === 'bonus'
+            ? Number(adjustUser.bonus) || 0
+            : Number(adjustUser.savingsBalance) || 0;
+        const parsedAmt = Math.abs(Number(adjustAmount) || 0);
+        const isInsufficient = adjustMode === 'deduct' && parsedAmt > walletBalance;
+        const previewBalance =
+          adjustMode === 'add'
+            ? Math.round((walletBalance + parsedAmt) * 100) / 100
+            : Math.max(0, Math.round((walletBalance - parsedAmt) * 100) / 100);
+        const quickReasons =
+          adjustMode === 'deduct'
+            ? lang === 'bn'
+              ? ['ভুল ব্যালেন্স ফেরত', 'সার্ভিস চার্জ / ফি', 'পেনাল্টি কর্তন', 'এডমিন সমন্বয়']
+              : ['Incorrect credit reversal', 'Service fee / charge', 'Penalty deduction', 'Admin adjustment']
+            : lang === 'bn'
+            ? ['ম্যানুয়াল ডিপোজিট', 'এডমিন বোনাস', 'রিফান্ড', 'এডমিন সমন্বয়']
+            : ['Manual deposit', 'Admin bonus', 'Refund', 'Admin adjustment'];
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] p-5"
+            onClick={() => setAdjustUser(null)}
+            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-xs"
           >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-base">
-                {tr(`ব্যালেন্স অ্যাডজাস্ট (${adjustUser.name})`, `Adjust Balance (${adjustUser.name})`)}
-              </h3>
-              <button type="button" onClick={() => setAdjustUser(null)} className="h-8 w-8 flex items-center justify-center">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAdjustBalance} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl"
+            >
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)]">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-base truncate flex items-center gap-1.5">
+                    {adjustMode === 'add' ? (
+                      <Plus className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <Minus className="h-4.5 w-4.5 text-rose-600 shrink-0" />
+                    )}
+                    <span>
+                      {adjustMode === 'add'
+                        ? tr(`টাকা দিন (${adjustUser.name})`, `Add Money (${adjustUser.name})`)
+                        : tr(`টাকা কাটুন (${adjustUser.name})`, `Deduct Money (${adjustUser.name})`)}
+                    </span>
+                  </h3>
+                  <p className="font-num text-[11px] text-[var(--muted)]">{adjustUser.phone}</p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setAdjustWallet('balance')}
-                  className={`min-h-[40px] rounded-xl border text-xs font-bold ${
-                    adjustWallet === 'balance' ? 'border-[var(--p)] text-[var(--p)]' : 'border-[var(--line)]'
-                  }`}
+                  onClick={() => setAdjustUser(null)}
+                  className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
                 >
-                  {tr('মেইন ব্যালেন্স', 'Main Balance')} ({formatTk(adjustUser.balance)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdjustWallet('bonus')}
-                  className={`min-h-[40px] rounded-xl border text-xs font-bold ${
-                    adjustWallet === 'bonus' ? 'border-[var(--p)] text-[var(--p)]' : 'border-[var(--line)]'
-                  }`}
-                >
-                  {tr('বোনাস', 'Bonus')} ({formatTk(adjustUser.bonus)})
+                  <X className="h-5 w-5" />
                 </button>
               </div>
-              <input
-                type="number"
-                required
-                value={adjustAmount}
-                onChange={(e) => setAdjustAmount(e.target.value)}
-                placeholder={tr(
-                  'টাকার পরিমাণ (+ যোগ বা - বিয়োগ, যেমন: 500)',
-                  'Amount (+ add or - deduct, e.g. 500)'
-                )}
-                className="font-num w-full min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 text-sm"
-              />
-              <input
-                type="text"
-                value={adjustNote}
-                onChange={(e) => setAdjustNote(e.target.value)}
-                placeholder={tr('কারণ/নোট (ঐচ্ছিক)', 'Reason / Note (Optional)')}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busyId === adjustUser.id}
-                className="w-full min-h-[44px] rounded-2xl font-bold text-white"
-                style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+
+              <form
+                onSubmit={handleAdjustBalance}
+                className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5"
               >
-                {tr('আপডেট করুন', 'Update Balance')}
-              </button>
-            </form>
+                {/* Mode Toggle: Add vs Deduct */}
+                <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--bg)] p-1 border border-[var(--line)]">
+                  <button
+                    type="button"
+                    onClick={() => setAdjustMode('add')}
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl text-xs font-bold transition-colors ${
+                      adjustMode === 'add'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{tr('টাকা দিন (+)', 'Add Money (+)')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdjustMode('deduct')}
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl text-xs font-bold transition-colors ${
+                      adjustMode === 'deduct'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Minus className="h-4 w-4" />
+                    <span>{tr('টাকা কাটুন (-)', 'Deduct Money (-)')}</span>
+                  </button>
+                </div>
+
+                {/* Wallet Selection */}
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1.5">
+                    {tr('ওয়ালেট নির্বাচন করুন', 'Select Wallet')}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAdjustWallet('balance')}
+                      className={`min-w-0 overflow-hidden min-h-[48px] rounded-xl border px-1.5 py-1.5 text-center transition-colors flex flex-col items-center justify-center ${
+                        adjustWallet === 'balance'
+                          ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))] text-[var(--p)]'
+                          : 'border-[var(--line)] bg-[var(--bg)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{tr('মেইন', 'Main')}</div>
+                      {(() => {
+                        const s = formatTk(adjustUser.balance);
+                        return (
+                          <div className={`w-full font-num ${getAdaptiveAmtClass(s, 'compact')} font-semibold [overflow-wrap:anywhere] leading-tight`}>
+                            {s}
+                          </div>
+                        );
+                      })()}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjustWallet('bonus')}
+                      className={`min-w-0 overflow-hidden min-h-[48px] rounded-xl border px-1.5 py-1.5 text-center transition-colors flex flex-col items-center justify-center ${
+                        adjustWallet === 'bonus'
+                          ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))] text-[var(--p)]'
+                          : 'border-[var(--line)] bg-[var(--bg)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{tr('বোনাস', 'Bonus')}</div>
+                      {(() => {
+                        const s = formatTk(adjustUser.bonus);
+                        return (
+                          <div className={`w-full font-num ${getAdaptiveAmtClass(s, 'compact')} font-semibold [overflow-wrap:anywhere] leading-tight`}>
+                            {s}
+                          </div>
+                        );
+                      })()}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjustWallet('savingsBalance')}
+                      className={`min-w-0 overflow-hidden min-h-[48px] rounded-xl border px-1.5 py-1.5 text-center transition-colors flex flex-col items-center justify-center ${
+                        adjustWallet === 'savingsBalance'
+                          ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))] text-[var(--p)]'
+                          : 'border-[var(--line)] bg-[var(--bg)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{tr('সেভিংস', 'Savings')}</div>
+                      {(() => {
+                        const s = formatTk(adjustUser.savingsBalance || 0);
+                        return (
+                          <div className={`w-full font-num ${getAdaptiveAmtClass(s, 'compact')} font-semibold [overflow-wrap:anywhere] leading-tight`}>
+                            {s}
+                          </div>
+                        );
+                      })()}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Amount Input + Quick Fill */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold text-[var(--muted)]">
+                      {adjustMode === 'add'
+                        ? tr('কত টাকা দেবেন (৳) *', 'Amount to Add (৳) *')
+                        : tr('কত টাকা কাটবেন (৳) *', 'Amount to Deduct (৳) *')}
+                    </label>
+                    {adjustMode === 'deduct' && walletBalance > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAdjustAmount(String(walletBalance))}
+                        className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline max-w-full text-right [overflow-wrap:anywhere]"
+                      >
+                        {tr(`পুরোটা কাটুন (${formatTk(walletBalance)})`, `Deduct All (${formatTk(walletBalance)})`)}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    inputMode="decimal"
+                    required
+                    value={adjustAmount}
+                    onChange={(e) => setAdjustAmount(e.target.value)}
+                    placeholder={
+                      adjustMode === 'add'
+                        ? tr('টাকার পরিমাণ লিখুন (যেমন: 500)', 'Enter amount to add (e.g. 500)')
+                        : tr('কাটার পরিমাণ লিখুন (যেমন: 500)', 'Enter amount to deduct (e.g. 500)')
+                    }
+                    className="font-num w-full min-h-[46px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 text-sm font-bold outline-none focus:border-[var(--p)]"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[100, 500, 1000, 5000].map((presetAmt) => (
+                      <button
+                        key={presetAmt}
+                        type="button"
+                        onClick={() => setAdjustAmount(String(presetAmt))}
+                        className="font-num rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold hover:border-[var(--p)]"
+                      >
+                        {adjustMode === 'add' ? '+' : '-'}
+                        {formatTk(presetAmt)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live Balance Preview */}
+                {parsedAmt > 0 && (
+                  <div
+                    className={`rounded-xl border px-3 py-2.5 text-xs ${
+                      isInsufficient
+                        ? 'border-red-500/45 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : adjustMode === 'add'
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                        : 'border-rose-500/35 bg-rose-500/10 text-rose-800 dark:text-rose-300'
+                    }`}
+                  >
+                    {isInsufficient ? (
+                      <span className="font-semibold [overflow-wrap:anywhere]">
+                        {tr(
+                          `পর্যাপ্ত ব্যালেন্স নেই! এই ওয়ালেট থেকে সর্বোচ্চ ${formatTk(walletBalance)} কাটা যাবে।`,
+                          `Insufficient balance! Maximum deductible from this wallet is ${formatTk(walletBalance)}.`
+                        )}
+                      </span>
+                    ) : (
+                      <div className="font-num flex flex-wrap items-center justify-between gap-1.5 font-bold overflow-hidden">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {tr('বর্তমান:', 'Current:')} {formatTk(walletBalance)}
+                        </span>
+                        <span className="shrink-0">→</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {tr('আপডেটের পর:', 'After:')}{' '}
+                          {formatTk(previewBalance)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Reason / Note */}
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-[var(--muted)]">
+                    {tr('কারণ / নোট (ঐচ্ছিক)', 'Reason / Note (Optional)')}
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {quickReasons.map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        onClick={() => setAdjustNote(reason)}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                          adjustNote === reason
+                            ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))] text-[var(--p)]'
+                            : 'border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]'
+                        }`}
+                      >
+                        {reason}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={adjustNote}
+                    onChange={(e) => setAdjustNote(e.target.value)}
+                    placeholder={
+                      adjustMode === 'add'
+                        ? tr('যেমন: ম্যানুয়াল ব্যালেন্স অ্যাড', 'e.g. Manual balance credit')
+                        : tr('যেমন: ভুল ব্যালেন্স ফেরত / ফি কর্তন', 'e.g. Erroneous credit reversal / fee')
+                    }
+                    className="w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 text-sm outline-none focus:border-[var(--p)]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busyId === adjustUser.id || parsedAmt <= 0 || isInsufficient}
+                  className={`w-full min-h-[46px] rounded-2xl font-bold text-white shadow-md disabled:opacity-50 ${
+                    adjustMode === 'add' ? 'bg-emerald-600' : 'bg-rose-600'
+                  }`}
+                >
+                  {busyId === adjustUser.id
+                    ? tr('প্রসেস হচ্ছে...', 'Processing...')
+                    : adjustMode === 'add'
+                    ? tr(
+                        parsedAmt > 0 ? `+ ${formatTk(parsedAmt)} টাকা দিন` : 'টাকা দিন (+)',
+                        parsedAmt > 0 ? `+ Add ${formatTk(parsedAmt)}` : 'Add Money (+)'
+                      )
+                    : tr(
+                        parsedAmt > 0 ? `- ${formatTk(parsedAmt)} টাকা কাটুন` : 'টাকা কাটুন (-)',
+                        parsedAmt > 0 ? `- Deduct ${formatTk(parsedAmt)}` : 'Deduct Money (-)'
+                      )}
+                </button>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

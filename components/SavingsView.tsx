@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { calcSavingsAccrued, formatDate, formatTk } from '@/lib/constants';
+import { calcSavingsAccrued, formatDate, formatTk, getAdaptiveAmtClass } from '@/lib/constants';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 
@@ -144,14 +144,19 @@ export function SavingsView() {
           />
           <div className="relative z-10 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 overflow-hidden">
                 <div className="flex items-center gap-2 text-xs text-white/85 font-medium">
                   <PiggyBank className="h-4 w-4 text-[var(--neon-green)] shrink-0" />
                   <span>{tr('সেভিংসে আপনার মোট জমানো টাকা', 'Total Savings Principal')}</span>
                 </div>
-                <div className="font-num text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 break-all leading-tight">
-                  {formatTk(stats.principal)}
-                </div>
+                {(() => {
+                  const principalStr = formatTk(stats.principal);
+                  return (
+                    <div className={`font-num ${getAdaptiveAmtClass(principalStr, 'hero')} font-extrabold tracking-tight mt-1 [overflow-wrap:anywhere] leading-tight`}>
+                      {principalStr}
+                    </div>
+                  );
+                })()}
               </div>
 
               <span className="bonus-card inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold shadow-sm shrink-0">
@@ -161,30 +166,38 @@ export function SavingsView() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
-                <div className="text-[11px] text-white/75">{tr('চলমান অর্জিত লাভ', 'Live Accrued Profit')}</div>
-                <div className="font-num text-sm sm:text-base font-bold text-[var(--neon-green)] mt-0.5 break-all leading-tight">
-                  +৳{stats.rawProfit.toFixed(4)}
-                </div>
-              </div>
-              <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
-                <div className="text-[11px] text-white/75">
-                  {tr(`সম্ভাব্য মাসিক লাভ (${monthlyRate}%)`, `Est. Monthly (${monthlyRate}%)`)}
-                </div>
-                <div className="font-num text-sm sm:text-base font-bold mt-0.5 break-all leading-tight">
-                  +{formatTk(stats.monthlyGain)}
-                </div>
-              </div>
+              {(() => {
+                const liveStr = `+৳${stats.rawProfit.toFixed(4)}`;
+                const monthlyStr = `+${formatTk(stats.monthlyGain)}`;
+                return (
+                  <>
+                    <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
+                      <div className="text-[11px] text-white/75">{tr('চলমান অর্জিত লাভ', 'Live Accrued Profit')}</div>
+                      <div className={`font-num ${getAdaptiveAmtClass(liveStr, 'compact')} font-bold text-[var(--neon-green)] mt-0.5 [overflow-wrap:anywhere] leading-tight`}>
+                        {liveStr}
+                      </div>
+                    </div>
+                    <div className="min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
+                      <div className="text-[11px] text-white/75">
+                        {tr(`সম্ভাব্য মাসিক লাভ (${monthlyRate}%)`, `Est. Monthly (${monthlyRate}%)`)}
+                      </div>
+                      <div className={`font-num ${getAdaptiveAmtClass(monthlyStr, 'compact')} font-bold mt-0.5 [overflow-wrap:anywhere] leading-tight`}>
+                        {monthlyStr}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
               <div className="col-span-2 sm:col-span-1 min-w-0 overflow-hidden rounded-2xl bg-white/12 p-3">
                 <div className="text-[11px] text-white/75">{tr('দৈনিক আয় / মোট ক্লেইম', 'Daily / Total Claimed')}</div>
-                <div className="font-num text-xs font-bold mt-1 break-all leading-tight">
+                <div className="font-num text-xs font-bold mt-1 [overflow-wrap:anywhere] leading-tight">
                   +{formatTk(stats.dailyGain)}/{tr('দিন', 'day')} · {tr('মোট', 'Total')} {formatTk(me?.savingsTotalEarned || 0)}
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="font-num text-xs text-white/85">
+              <div className="font-num text-xs text-white/85 min-w-0 [overflow-wrap:anywhere]">
                 {tr('মেইন ওয়ালেট ব্যালেন্স:', 'Main Wallet Balance:')} <strong>{formatTk(mainWallet)}</strong>
               </div>
               <div className="flex items-center gap-2">
@@ -281,36 +294,43 @@ export function SavingsView() {
             </div>
 
             {/* 15% Monthly Projection */}
-            <div className="bonus-card rounded-2xl p-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[#17152A]">
-                <Calculator className="h-4 w-4 text-[#008E3E]" />
-                <span>
+            <div className="bonus-card rounded-2xl p-3.5 sm:p-4 space-y-2.5 overflow-hidden">
+              <div className="flex items-start gap-2 text-xs font-extrabold text-[#17152A]">
+                <Calculator className="h-4 w-4 text-[#008E3E] shrink-0 mt-0.5" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {tr(
                     `${formatTk(previewPrincipal)} রাখলে মাসিক ${monthlyRate}% হারে আনুমানিক লাভ:`,
                     `Projected returns on ${formatTk(previewPrincipal)} at ${monthlyRate}% / month:`
                   )}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-white/75 p-2.5">
-                  <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('১ মাসে', '1 Month')}</div>
-                  <div className="font-num text-sm font-extrabold text-[#008E3E]">
-                    +{formatTk(monthlyGainPreview)}
+              {(() => {
+                const m1 = `+${formatTk(monthlyGainPreview)}`;
+                const m6 = `+${formatTk(Number((monthlyGainPreview * 6).toFixed(2)))}`;
+                const y1 = `+${formatTk(Number((monthlyGainPreview * 12).toFixed(2)))}`;
+                return (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="min-w-0 overflow-hidden rounded-xl bg-white/75 p-2 sm:p-2.5 flex flex-col items-center justify-center">
+                      <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('১ মাসে', '1 Month')}</div>
+                      <div className={`w-full font-num ${getAdaptiveAmtClass(m1, 'compact')} font-extrabold text-[#008E3E] [overflow-wrap:anywhere] leading-tight mt-0.5`}>
+                        {m1}
+                      </div>
+                    </div>
+                    <div className="min-w-0 overflow-hidden rounded-xl bg-white/75 p-2 sm:p-2.5 flex flex-col items-center justify-center">
+                      <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('৬ মাসে', '6 Months')}</div>
+                      <div className={`w-full font-num ${getAdaptiveAmtClass(m6, 'compact')} font-extrabold text-[#008E3E] [overflow-wrap:anywhere] leading-tight mt-0.5`}>
+                        {m6}
+                      </div>
+                    </div>
+                    <div className="min-w-0 overflow-hidden rounded-xl bg-white/75 p-2 sm:p-2.5 flex flex-col items-center justify-center">
+                      <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('১ বছরে', '1 Year')}</div>
+                      <div className={`w-full font-num ${getAdaptiveAmtClass(y1, 'compact')} font-extrabold text-[#008E3E] [overflow-wrap:anywhere] leading-tight mt-0.5`}>
+                        {y1}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="rounded-xl bg-white/75 p-2.5">
-                  <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('৬ মাসে', '6 Months')}</div>
-                  <div className="font-num text-sm font-extrabold text-[#008E3E]">
-                    +{formatTk(Number((monthlyGainPreview * 6).toFixed(2)))}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white/75 p-2.5">
-                  <div className="text-[11px] font-semibold text-[#17152A]/75">{tr('১ বছরে', '1 Year')}</div>
-                  <div className="font-num text-sm font-extrabold text-[#008E3E]">
-                    +{formatTk(Number((monthlyGainPreview * 12).toFixed(2)))}
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             <button
@@ -324,9 +344,9 @@ export function SavingsView() {
           </form>
         ) : (
           <form onSubmit={handleWithdraw} className="glass-card p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--bg)] border border-[var(--line)] p-3.5 text-xs">
-              <span className="text-[var(--muted)]">{tr('উত্তোলনযোগ্য মূল টাকা + চলমান লাভ', 'Withdrawable Principal + Profit')}</span>
-              <span className="font-num font-bold text-sm text-[var(--text)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg)] border border-[var(--line)] p-3.5 text-xs overflow-hidden">
+              <span className="text-[var(--muted)] min-w-0">{tr('উত্তোলনযোগ্য মূল টাকা + চলমান লাভ', 'Withdrawable Principal + Profit')}</span>
+              <span className="font-num font-bold text-sm text-[var(--text)] [overflow-wrap:anywhere] text-right">
                 {formatTk(stats.principal)} + {formatTk(stats.liveProfit)}
               </span>
             </div>
@@ -393,8 +413,8 @@ export function SavingsView() {
                 const isDeposit = item.type === 'savings_deposit';
                 const isProfit = item.type === 'savings_profit';
                 return (
-                  <div key={item.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
+                  <div key={item.id} className="px-4 py-3 flex items-center justify-between gap-3 overflow-hidden">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-xs sm:text-sm text-[var(--text)] truncate">
                         {item.note || tr('সেভিংস', 'Savings')}
                       </div>
@@ -403,7 +423,7 @@ export function SavingsView() {
                       </div>
                     </div>
                     <div
-                      className={`font-num text-sm font-bold shrink-0 ${
+                      className={`font-num text-sm font-bold shrink-0 max-w-[46%] text-right [overflow-wrap:anywhere] ${
                         isProfit
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : isDeposit
