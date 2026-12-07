@@ -15,21 +15,16 @@ import {
   Gamepad2,
   Gift,
   Globe,
-  HandCoins,
   Headset,
   Lightbulb,
   List,
-  MapPin,
   Megaphone,
   MessageCircle,
   PiggyBank,
   Send,
   Share2,
   Smartphone,
-  Sparkles,
-  Store,
   Tag,
-  TrendingUp,
   Users,
   Volume2,
   VolumeX,
@@ -37,7 +32,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  calcSavingsAccrued,
   FEATS,
   formatDate,
   formatTk,
@@ -54,7 +48,6 @@ import { BannerSlider } from './BannerSlider';
 import { LogoBox } from './BrandMedia';
 import { P2pHomeSection } from './P2pHomeSection';
 import { PWAInstallButton } from './PwaComponents';
-import { GigShowcaseStrip } from './GigsMarketView';
 
 function FeatureIcon({ name }: { name: FeatureItem['i'] }) {
   const cls = 'h-6 w-6';
@@ -98,10 +91,8 @@ export function HomeView() {
     toggleLang,
     tr,
     featOn,
-    offers,
     camps,
     navigate,
-    upgradeToAgent,
     p2pNotifications,
     unreadNotifCount,
     unreadP2pChatCount,
@@ -120,11 +111,6 @@ export function HomeView() {
   const [showBal, setShowBal] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [agentModalOpen, setAgentModalOpen] = useState(false);
-  const [fullNameInput, setFullNameInput] = useState('');
-  const [addressInput, setAddressInput] = useState('');
-  const [shopInput, setShopInput] = useState('');
-  const [upgrading, setUpgrading] = useState(false);
   const homeAvatarTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onHomeAvatarPress = () => {
@@ -140,53 +126,11 @@ export function HomeView() {
 
   const isAgent = isAgentUser(me);
   const isPending = isAgentPending(me);
-  const agentOfferCount = useMemo(
-    () =>
-      offers.filter(
-        (o) =>
-          o.active !== false &&
-          (o.audience === 'agent' ||
-            (o.agentPrice && o.agentPrice < o.price) ||
-            (o.agentCommission && o.agentCommission > 0))
-      ).length,
-    [offers]
-  );
 
   const enabledFeats = useMemo(() => FEATS.filter((f) => featOn(f.k)), [featOn]);
   const mainFeats = useMemo(() => enabledFeats.filter((f) => !f.extra), [enabledFeats]);
   const extraFeats = useMemo(() => enabledFeats.filter((f) => f.extra), [enabledFeats]);
   const liveCamps = useMemo(() => camps.filter(isActiveWindow), [camps]);
-  const savingsRate = Math.max(0, Number(C('savingsMonthlyRate')) || 15);
-  const [savingsNowMs, setSavingsNowMs] = useState(() => Date.now());
-  React.useEffect(() => {
-    const t = setInterval(() => setSavingsNowMs(Date.now()), 10000);
-    return () => clearInterval(t);
-  }, []);
-  const savingsStats = useMemo(
-    () => calcSavingsAccrued(me, savingsRate, savingsNowMs),
-    [me, savingsRate, savingsNowMs]
-  );
-
-  const openAgentModal = () => {
-    setFullNameInput(me?.name || '');
-    setAddressInput(me?.fullAddress || '');
-    setShopInput(me?.shopName || '');
-    setAgentModalOpen(true);
-  };
-
-  const handleUpgradeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUpgrading(true);
-    const ok = await upgradeToAgent({
-      fullName: fullNameInput,
-      fullAddress: addressInput,
-      shopName: shopInput,
-    });
-    setUpgrading(false);
-    if (ok) {
-      setAgentModalOpen(false);
-    }
-  };
 
   const quickLinks = useMemo(() => {
     return [
@@ -432,217 +376,10 @@ export function HomeView() {
           {/* Zero-MB PWA App Install Card */}
           <PWAInstallButton variant="banner" />
 
-          {/* Agent Zone */}
-          <section>
-            <div className="flex items-baseline justify-between gap-2 mb-2.5 px-1">
-              <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-bold text-[var(--text)]">{tr('এজেন্ট জোন', 'Agent Zone')}</h2>
-                <span className="text-xs font-medium text-[var(--muted)]">
-                  {isAgent ? tr('এজেন্ট বিজনেস', 'Agent Business') : tr('এজেন্ট আপগ্রেড', 'Upgrade to Agent')}
-                </span>
-              </div>
-              {isAgent && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                  <BadgeCheck className="h-3.5 w-3.5" />
-                  <span>{tr('সক্রিয়', 'Active')}</span>
-                </span>
-              )}
-            </div>
-
-            {isAgent ? (
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('#/agent-buy')}
-                  className="glass-card p-3.5 text-left hover:border-[var(--purple)] transition-all active:scale-[0.98]"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span
-                      className="flex h-10 w-10 items-center justify-center rounded-2xl text-white"
-                      style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                    >
-                      <HandCoins className="h-5 w-5" />
-                    </span>
-                    <span className="bonus-card rounded-lg px-2 py-0.5 text-[10px] font-extrabold">
-                      +{C('agentDepositBonusPercent') || 2}% {tr('বোনাস', 'Bonus')}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-[var(--text)] leading-snug">
-                    {tr('এডমিন থেকে টাকা কিনুন', 'Buy Agent Stock')}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--muted)]">
-                    {tr('সরাসরি স্টক ব্যালেন্স লোড', 'Direct stock wallet load')}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigate('#/agent-offers')}
-                  className="glass-card p-3.5 text-left hover:border-[var(--purple)] transition-all active:scale-[0.98]"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--purple)_14%,var(--card))] text-[var(--purple)]">
-                      <Sparkles className="h-5 w-5" />
-                    </span>
-                    <span className="font-num rounded-lg bg-[color-mix(in_srgb,var(--purple)_12%,var(--card))] px-2 py-0.5 text-[10px] font-bold text-[var(--purple)]">
-                      {agentOfferCount}+ {tr('অফার', 'Offers')}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-[var(--text)] leading-snug">
-                    {tr('এজেন্ট অফার সমূহ', 'Agent Offers')}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--muted)]">
-                    {tr('পাইকারি ড্রাইভ ও কমিশন', 'Wholesale packs & commission')}
-                  </div>
-                </button>
-              </div>
-            ) : isPending ? (
-              <div className="glass-card p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--purple)_14%,var(--card))] text-[var(--purple)]">
-                      <Clock className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--text)]">
-                        {tr('এজেন্ট আবেদন পেন্ডিং আছে', 'Agent Application Pending')}
-                      </div>
-                      <p className="text-xs text-[var(--muted)] mt-0.5">
-                        {tr(
-                          'এডমিন আপনার নাম ও ঠিকানা যাচাই করে একসেপ্ট করলেই আপনি এজেন্ট হয়ে যাবেন।',
-                          'Admin is reviewing your name and address. You will be upgraded once approved.'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-[color-mix(in_srgb,var(--purple)_15%,var(--card))] px-2.5 py-0.5 text-[11px] font-bold text-[var(--purple)] shrink-0">
-                    {tr('পেন্ডিং', 'Pending')}
-                  </span>
-                </div>
-                {me?.fullAddress && (
-                  <div className="flex items-start gap-1.5 rounded-xl bg-[var(--bg)] px-3 py-2 text-xs text-[var(--muted)]">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                    <span className="truncate">{me.fullAddress}</span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <span
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
-                    style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                  >
-                    <Store className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[var(--text)]">
-                      {tr('এজেন্ট আবেদন ফরম', 'Become an Agent')}
-                    </div>
-                    <p className="text-xs text-[var(--muted)] mt-0.5">
-                      {tr(
-                        'আপনার নাম ও পুরো ঠিকানা দিয়ে আবেদন করুন — এডমিন একসেপ্ট করলেই এজেন্ট হবেন',
-                        'Apply with your full name & address — unlock wholesale agent rates once approved'
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate('#/agent-offers')}
-                    className="min-h-[38px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 text-xs font-bold text-[var(--text)]"
-                  >
-                    {tr('অফার দেখুন', 'View Offers')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openAgentModal}
-                    className="min-h-[38px] rounded-xl px-3.5 text-xs font-bold text-white shadow-sm"
-                    style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                  >
-                    {tr('এজেন্ট হোন', 'Apply Now')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Savings Sector (15% Monthly Profit) */}
-          {featOn('savings') && (
-            <section>
-              <div className="flex items-baseline justify-between gap-2 mb-2.5 px-1">
-                <div className="flex items-baseline gap-2">
-                  <h2 className="text-base font-bold text-[var(--text)]">{tr('সেভিংস সেক্টর', 'Savings Vault')}</h2>
-                  <span className="text-xs font-medium text-[var(--muted)]">
-                    {tr(`মাসিক ${savingsRate}% প্রফিট`, `Monthly ${savingsRate}% Growth`)}
-                  </span>
-                </div>
-                <span className="bonus-card inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold">
-                  <TrendingUp className="h-3 w-3 text-[#008E3E]" />
-                  <span>{tr(`মাসিক +${savingsRate}%`, `+${savingsRate}% / mo`)}</span>
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => navigate('#/savings')}
-                className="w-full overflow-hidden glass-card p-4 text-left hover:border-[var(--purple)] transition-all active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
-                    style={{ background: 'linear-gradient(135deg, #008E3E, #00C853)' }}
-                  >
-                    <PiggyBank className="h-6 w-6" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-[var(--text)]">
-                      {tr(
-                        `টাকা রাখলেই মাসিক ${savingsRate}% হারে বৃদ্ধি`,
-                        `Earn ${savingsRate}% monthly profit on your wallet funds`
-                      )}
-                    </div>
-                    {savingsStats.principal > 0 ? (
-                      <div className="font-num text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 [overflow-wrap:anywhere]">
-                        <span>{tr('জমা:', 'Deposited:')}</span>
-                        <strong className="text-[var(--text)]">{formatCurr(savingsStats.principal)}</strong>
-                        <span>·</span>
-                        <span>{tr('অর্জিত লাভ:', 'Live Profit:')}</span>
-                        <strong className="text-emerald-600 dark:text-emerald-400">
-                          +{formatCurr(savingsStats.liveProfit)}
-                        </strong>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-[var(--muted)] mt-0.5">
-                        {tr(
-                          `যেমন: ৳১,০০০ রাখলে প্রতি মাসে +৳${Math.round((1000 * savingsRate) / 100)} লাভ পাবেন`,
-                          `Example: Deposit ৳1,000 to earn +৳${Math.round((1000 * savingsRate) / 100)} every month`
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <span
-                  className="shrink-0 self-start sm:self-auto rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm"
-                  style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                >
-                  {savingsStats.principal > 0
-                    ? tr('সেভিংস দেখুন', 'Open Vault')
-                    : tr('টাকা রাখুন', 'Start Saving')}
-                </span>
-              </button>
-            </section>
-          )}
-
           {/* Mobile Banner placement */}
           <div className="lg:hidden">
             <BannerSlider />
           </div>
-
-          {/* User Service Gigs & Income (Recharge, Offer, Game Top-Up, Gift Card) */}
-          <GigShowcaseStrip defaultCategory="all" maxItems={6} />
 
           {/* P2P System (Buy & Sell) */}
           <P2pHomeSection />
@@ -905,97 +642,6 @@ export function HomeView() {
         )}
       </AnimatePresence>
 
-      {/* Instant Agent Upgrade Modal */}
-      <AnimatePresence>
-        {agentModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setAgentModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] p-5"
-            >
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-bold">{tr('এজেন্ট আবেদন ফরম', 'Agent Application Form')}</h3>
-                <button
-                  type="button"
-                  onClick={() => setAgentModalOpen(false)}
-                  aria-label={tr('বন্ধ করুন', 'Close')}
-                  className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <p className="text-xs sm:text-sm text-[var(--muted)] mb-4 leading-relaxed">
-                {tr(
-                  'এজেন্ট হতে চাইলে আপনার পুরো নাম ও পুরো ঠিকানা দিয়ে ফরম জমা দিন। আবেদন পেন্ডিং থাকবে এবং এডমিন একসেপ্ট করলেই আপনি এজেন্ট হবেন।',
-                  'Submit your full name and address to apply as an Agent. Once reviewed and approved by Admin, agent privileges unlock automatically.'
-                )}
-              </p>
-              <form onSubmit={handleUpgradeSubmit} className="space-y-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                    {tr('আপনার পুরো নাম *', 'Full Name *')}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    value={fullNameInput}
-                    onChange={(e) => setFullNameInput(e.target.value)}
-                    placeholder={tr('পূর্ণ নাম লিখুন', 'Enter full name')}
-                    className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3 text-sm outline-none focus:border-[var(--p)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                    {tr('পুরো ঠিকানা *', 'Full Address *')}
-                  </label>
-                  <textarea
-                    rows={2}
-                    required
-                    maxLength={220}
-                    value={addressInput}
-                    onChange={(e) => setAddressInput(e.target.value)}
-                    placeholder={tr('বাড়ি/গ্রাম, ডাকঘর, থানা/উপজেলা, জেলা', 'Street, City, State, Country')}
-                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--p)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                    {tr('দোকান / বিজনেসের নাম (ঐচ্ছিক)', 'Shop / Business Name (Optional)')}
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={shopInput}
-                    onChange={(e) => setShopInput(e.target.value)}
-                    placeholder={tr('যেমন: ভাই ভাই টেলিকম', 'e.g. Global Express Store')}
-                    className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3 text-sm outline-none focus:border-[var(--p)]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={upgrading}
-                  className="w-full min-h-[48px] rounded-2xl font-bold text-white shadow-md"
-                  style={{ background: 'linear-gradient(135deg, #d97706, #f59e0b)' }}
-                >
-                  {upgrading ? tr('জমা হচ্ছে...', 'Submitting...') : tr('এজেন্ট আবেদন জমা দিন', 'Submit Agent Application')}
-                </button>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

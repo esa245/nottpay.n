@@ -83,6 +83,9 @@ function GigFormModal({
   const [subBrand, setSubBrand] = useState<string>(editingGig?.subBrand || startMeta.brands[0]);
   const [title, setTitle] = useState<string>(editingGig?.title || '');
   const [price, setPrice] = useState<string>(editingGig ? String(editingGig.price) : '');
+  const [realCashAmount, setRealCashAmount] = useState<string>(
+    editingGig?.realCashAmount ? String(editingGig.realCashAmount) : ''
+  );
   const [regularPrice, setRegularPrice] = useState<string>(
     editingGig?.regularPrice ? String(editingGig.regularPrice) : ''
   );
@@ -109,12 +112,14 @@ function GigFormModal({
     e.preventDefault();
     setBusy(true);
     let ok = false;
+    const parsedRealCash = Number(realCashAmount) > 0 ? Math.floor(Number(realCashAmount)) : undefined;
     if (editingGig) {
       ok = await updateUserGig(editingGig.id, {
         category,
         subBrand,
         title: title.trim(),
         price: Math.floor(Number(price) || 0),
+        realCashAmount: parsedRealCash ?? 0,
         regularPrice: Number(regularPrice) > Number(price) ? Math.floor(Number(regularPrice)) : undefined,
         deliveryTime,
         inputLabel: inputLabel.trim(),
@@ -127,6 +132,7 @@ function GigFormModal({
         subBrand,
         title,
         price: Number(price) || 0,
+        realCashAmount: parsedRealCash,
         regularPrice: Number(regularPrice) || undefined,
         deliveryTime,
         inputLabel,
@@ -277,33 +283,60 @@ function GigFormModal({
                 />
               </div>
 
-              {/* Price & Regular Price */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                    {tr('আপনার বিক্রয় মূল্য (৳) *', 'Your Selling Price (৳) *')}
-                  </label>
-                  <input
-                    type="number"
-                    min={5}
-                    required
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder="250"
-                    className="font-num w-full min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--p)]"
-                  />
+              {/* Price, Real Cash Exchange & Previous Price */}
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3 space-y-2.5">
+                <div className="text-xs font-bold text-[var(--text)]">
+                  {tr('টাকা ও রিয়েল টাকা রেট সেট করুন', 'Set TK & Real Cash Value')}
                 </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+                      {tr('কত টাকা (৳) *', 'TK Amount (৳) *')}
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      required
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      placeholder="1000"
+                      className="font-num w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm outline-none focus:border-[var(--p)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+                      {tr('বিনিময়ে রিয়েল টাকা (৳)', 'Real Cash Given (৳)')}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={realCashAmount}
+                      onChange={(e) => setRealCashAmount(e.target.value)}
+                      placeholder="950"
+                      className="font-num w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm outline-none focus:border-[var(--p)]"
+                    />
+                  </div>
+                </div>
+                {Number(price) > 0 && Number(realCashAmount) > 0 && (
+                  <div className="bonus-card rounded-xl px-3 py-1.5 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2">
+                    <span>{tr('বিনিময় রেট:', 'Exchange Rate:')}</span>
+                    <span className="font-num [overflow-wrap:anywhere]">
+                      {formatTk(Number(price))} {tr('টাকা', 'TK')} ⇄ {formatTk(Number(realCashAmount))}{' '}
+                      {tr('রিয়েল টাকা', 'Real Cash')}
+                    </span>
+                  </div>
+                )}
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
-                    {tr('আসল মূল্য (ঐচ্ছিক ৳)', 'Regular Price (Optional)')}
+                  <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+                    {tr('পূর্বের মূল্য (ঐচ্ছিক ৳)', 'Previous Price (Optional)')}
                   </label>
                   <input
                     type="number"
                     min={0}
                     value={regularPrice}
                     onChange={(e) => setRegularPrice(e.target.value)}
-                    placeholder="300"
-                    className="font-num w-full min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--p)]"
+                    placeholder="1200"
+                    className="font-num w-full min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm outline-none focus:border-[var(--p)]"
                   />
                 </div>
               </div>
@@ -557,11 +590,19 @@ function BuyGigModal({
                 </span>
               </div>
               <div className="flex justify-between gap-2 border-t border-dashed border-[var(--line)] pt-2 font-bold text-[var(--p)]">
-                <span className="shrink-0">{tr('মোট পরিশোধ', 'Total Payable')}</span>
+                <span className="shrink-0">{tr('মোট পরিশোধ (টাকা)', 'Total Payable (TK)')}</span>
                 <span className={`font-num ${getAdaptiveAmtClass(priceStr, 'compact')} min-w-0 text-right [overflow-wrap:anywhere]`}>
                   {priceStr}
                 </span>
               </div>
+              {Number(gig.realCashAmount) > 0 && (
+                <div className="flex justify-between gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="shrink-0">{tr('বিনিময়ে রিয়েল টাকা', 'Real Cash Value')}</span>
+                  <span className="font-num min-w-0 text-right [overflow-wrap:anywhere]">
+                    {formatCurr(Number(gig.realCashAmount))} {tr('রিয়েল টাকা', 'Real Cash')}
+                  </span>
+                </div>
+              )}
             </div>
 
             {isOwner ? (
@@ -665,6 +706,11 @@ function DeliverGigModal({
             )}
             <div className="pt-1 font-bold text-emerald-600 dark:text-emerald-400">
               {tr('ডেলিভারি দিলে আপনি পাবেন:', 'You will earn on delivery:')} +{amtStr}
+              {Number(order.realCashAmount) > 0 && (
+                <span className="ml-1.5 text-[11px] text-[var(--p)]">
+                  · ({tr('রিয়েল টাকা:', 'Real Cash:')} {formatCurr(Number(order.realCashAmount))})
+                </span>
+              )}
             </div>
           </div>
 
@@ -885,7 +931,7 @@ export function GigShowcaseStrip({
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0 max-w-[40%] [overflow-wrap:anywhere]">
+                  <div className="text-right shrink-0 max-w-[44%] [overflow-wrap:anywhere]">
                     {g.regularPrice && g.regularPrice > g.price && (
                       <div className="font-num text-[10px] line-through text-[var(--muted)]">
                         {formatCurr(g.regularPrice)}
@@ -894,6 +940,11 @@ export function GigShowcaseStrip({
                     <div className={`font-num ${getAdaptiveAmtClass(priceStr, 'compact')} font-extrabold text-[var(--p)]`}>
                       {priceStr}
                     </div>
+                    {Number(g.realCashAmount) > 0 && (
+                      <div className="font-num text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        ⇄ {formatCurr(Number(g.realCashAmount))} {tr('রিয়েল টাকা', 'Real Cash')}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1247,7 +1298,7 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
                             </div>
                           </div>
 
-                          <div className="text-right shrink-0 max-w-[44%] [overflow-wrap:anywhere]">
+                          <div className="text-right shrink-0 max-w-[46%] [overflow-wrap:anywhere]">
                             {g.regularPrice && g.regularPrice > g.price && (
                               <div className="font-num text-[10px] line-through text-[var(--muted)]">
                                 {formatCurr(g.regularPrice)}
@@ -1256,6 +1307,11 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
                             <div className={`font-num ${getAdaptiveAmtClass(priceStr, 'compact')} font-extrabold text-[var(--p)]`}>
                               {priceStr}
                             </div>
+                            {Number(g.realCashAmount) > 0 && (
+                              <div className="font-num text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                ⇄ {formatCurr(Number(g.realCashAmount))} {tr('রিয়েল টাকা', 'Real Cash')}
+                              </div>
+                            )}
                           </div>
                         </div>
 

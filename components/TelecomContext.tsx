@@ -387,6 +387,7 @@ interface TelecomContextValue {
     title: string;
     description?: string;
     price: number;
+    realCashAmount?: number;
     regularPrice?: number;
     deliveryTime: string;
     inputLabel: string;
@@ -394,7 +395,7 @@ interface TelecomContextValue {
   }) => Promise<string | null>;
   updateUserGig: (
     gigId: string,
-    patch: Partial<Pick<UserGig, 'title' | 'description' | 'price' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'>>
+    patch: Partial<Pick<UserGig, 'title' | 'description' | 'price' | 'realCashAmount' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'>>
   ) => Promise<boolean>;
   deleteUserGig: (gigId: string) => Promise<boolean>;
   orderUserGig: (payload: {
@@ -2945,6 +2946,7 @@ export function TelecomProvider({
       title: string;
       description?: string;
       price: number;
+      realCashAmount?: number;
       regularPrice?: number;
       deliveryTime: string;
       inputLabel: string;
@@ -2960,6 +2962,7 @@ export function TelecomProvider({
       }
       const cleanTitle = payload.title.trim().slice(0, 90);
       const price = Math.floor(Number(payload.price) || 0);
+      const realCash = payload.realCashAmount ? Math.floor(Number(payload.realCashAmount) || 0) : 0;
       const regPrice = payload.regularPrice ? Math.floor(Number(payload.regularPrice) || 0) : 0;
       const cleanBrand = payload.subBrand.trim().slice(0, 40) || 'Custom';
       const cleanInputLabel = payload.inputLabel.trim().slice(0, 50) || tr('নম্বর / আইডি', 'Number / ID');
@@ -2990,6 +2993,7 @@ export function TelecomProvider({
         title: cleanTitle,
         ...(cleanDesc ? { description: cleanDesc } : {}),
         price,
+        ...(realCash > 0 ? { realCashAmount: realCash } : {}),
         ...(regPrice > price ? { regularPrice: regPrice } : {}),
         deliveryTime: cleanDelivery,
         inputLabel: cleanInputLabel,
@@ -3025,7 +3029,7 @@ export function TelecomProvider({
       patch: Partial<
         Pick<
           UserGig,
-          'title' | 'description' | 'price' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'
+          'title' | 'description' | 'price' | 'realCashAmount' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'
         >
       >
     ): Promise<boolean> => {
@@ -3138,6 +3142,7 @@ export function TelecomProvider({
             ...(cleanNote ? { buyerNote: cleanNote } : {}),
             buyerOrderId,
             amount: price,
+            ...(Number(gig.realCashAmount) > 0 ? { realCashAmount: Number(gig.realCashAmount) } : {}),
             paidBonus: useBonus,
             paidMain: useMain,
             status: 'pending',

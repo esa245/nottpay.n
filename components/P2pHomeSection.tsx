@@ -411,7 +411,7 @@ export function P2pHomeSection() {
     const wPkg = Number(walletPkgInput) || 0;
     const rPrice = Number(realPriceInput) || 0;
     if (!(wPkg >= 10) || !(rPrice >= 1)) {
-      toast(tr('সঠিক ওয়ালেট টাকা ও আসল টাকার পরিমাণ দিন', 'Enter valid wallet and real money amounts'), 'err');
+      toast(tr('সঠিক টাকা ও রিয়েল টাকার পরিমাণ দিন', 'Enter valid TK and Real Cash amounts'), 'err');
       return;
     }
     const cleanedAccounts = validatePaymentAccountsDraft();
@@ -868,8 +868,8 @@ export function P2pHomeSection() {
                     <div className="[overflow-wrap:anywhere]">
                       {tr('রেট:', 'Rate:')}{' '}
                       <strong className="text-[var(--text)]">
-                        {formatTk(me?.p2pWalletPackage || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
-                        {formatTk(me?.p2pRealPrice || me?.p2pRate || 1000)} {tr('আসল টাকা', 'Real Cash')}
+                        {formatTk(me?.p2pWalletPackage || 1000)} {tr('টাকা', 'TK')} ={' '}
+                        {formatTk(me?.p2pRealPrice || me?.p2pRate || 1000)} {tr('রিয়েল টাকা', 'Real Cash')}
                       </strong>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -891,7 +891,7 @@ export function P2pHomeSection() {
                 ) : (
                   <p className="text-xs text-[var(--muted)] leading-relaxed">
                     {tr(
-                      'P2P-তে সেল করতে ফরম পূরণ করে ২–৩টি পেমেন্ট সিস্টেম ও আসল-নকল টাকার রেট দিয়ে সাবমিট করলে সব বায়ার সহজে পেমেন্ট করতে পারবে।',
+                      'P2P-তে সেল করতে ফরম পূরণ করে ২–৩টি পেমেন্ট সিস্টেম ও টাকা-রিয়েল টাকার রেট দিয়ে সাবমিট করলে সব বায়ার সহজে পেমেন্ট করতে পারবে।',
                       'Complete your seller board with 1–3 local or international payment methods and your exchange rate to go live on P2P.'
                     )}
                   </p>
@@ -1048,8 +1048,8 @@ export function P2pHomeSection() {
                       <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[var(--card)] border border-[var(--line)] px-2.5 py-1 text-xs overflow-hidden">
                         <Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="font-num font-bold text-[var(--text)] min-w-0 [overflow-wrap:anywhere]">
-                          {formatTk(wPkg)} {tr('ওয়ালেট', 'Wallet')} = {formatTk(rPrice)}{' '}
-                          {tr('আসল টাকা', 'Real Cash')}
+                          {formatTk(wPkg)} {tr('টাকা', 'TK')} = {formatTk(rPrice)}{' '}
+                          {tr('রিয়েল টাকা', 'Real Cash')}
                         </span>
                         {wPkg !== 1000 && (
                           <span className="font-num text-[11px] text-[var(--muted)] [overflow-wrap:anywhere]">
@@ -1226,8 +1226,8 @@ export function P2pHomeSection() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[var(--muted)] shrink-0">{tr('নির্ধারিত রেট', 'Exchange Rate')}</span>
                     <span className="font-num font-bold text-[var(--text)] min-w-0 text-right [overflow-wrap:anywhere]">
-                      {formatTk(tradeTarget.p2pWalletPackage || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
-                      {formatTk(tradeTarget.p2pRealPrice || tradeTargetRate)} {tr('আসল টাকা', 'Real Cash')}
+                      {formatTk(tradeTarget.p2pWalletPackage || 1000)} {tr('টাকা', 'TK')} ={' '}
+                      {formatTk(tradeTarget.p2pRealPrice || tradeTargetRate)} {tr('রিয়েল টাকা', 'Real Cash')}
                     </span>
                   </div>
                   {tradeTarget.p2pDeliveryTime && (
@@ -1350,8 +1350,8 @@ export function P2pHomeSection() {
                 <div>
                   <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
                     {sideTab === 'buy'
-                      ? tr('কত ওয়ালেট (নকল) টাকা কিনবেন? (৳)', 'Wallet Amount to Buy (৳)')
-                      : tr('কত ওয়ালেট টাকা বিক্রি করবেন? (৳)', 'Wallet Amount to Sell (৳)')}
+                      ? tr('কত টাকা কিনবেন? (৳)', 'Amount to Buy (৳)')
+                      : tr('কত টাকা বিক্রি করবেন? (৳)', 'Amount to Sell (৳)')}
                   </label>
                   <input
                     type="text"
@@ -1366,8 +1366,8 @@ export function P2pHomeSection() {
                     <div className="mt-2 bonus-card rounded-xl px-3 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 overflow-hidden">
                       <span className="min-w-0">
                         {sideTab === 'buy'
-                          ? tr('আপনাকে আসল টাকা পাঠাতে হবে:', 'Real Money to Pay:')
-                          : tr('আপনি আসল টাকা পাবেন:', 'Real Money You Receive:')}
+                          ? tr('আপনাকে রিয়েল টাকা পাঠাতে হবে:', 'Real Cash to Pay:')
+                          : tr('আপনি রিয়েল টাকা পাবেন:', 'Real Cash You Receive:')}
                       </span>
                       <span className="font-num text-sm min-w-0 text-right [overflow-wrap:anywhere]">{formatTk(tradeRealMoneyAmt)}</span>
                     </div>
@@ -1436,7 +1436,7 @@ export function P2pHomeSection() {
                   <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
                     {sideTab === 'buy'
                       ? tr('আপনার যে নম্বর / অ্যাকাউন্ট থেকে পাঠিয়েছেন', 'Your Sender Phone / Email / Account ID')
-                      : tr('আসল টাকা নেওয়ার অ্যাকাউন্ট / নম্বর', 'Your Receiving Account / Phone / Email')}
+                      : tr('রিয়েল টাকা নেওয়ার অ্যাকাউন্ট / নম্বর', 'Your Receiving Account / Phone / Email')}
                   </label>
                   <input
                     type="text"
@@ -1576,7 +1576,7 @@ export function P2pHomeSection() {
                         {sellOpen && <Check className="h-4 w-4" />}
                       </div>
                       <div className="text-[10px] font-normal mt-0.5">
-                        {tr('আসল টাকার বিনিময়ে ওয়ালেট দেবেন', 'Sell wallet balance for real money')}
+                        {tr('রিয়েল টাকার বিনিময়ে টাকা দেবেন', 'Give TK in exchange for Real Cash')}
                       </div>
                     </button>
                     <button
@@ -1606,8 +1606,8 @@ export function P2pHomeSection() {
                       <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       <span>
                         {tr(
-                          '২. কত আসল টাকায় কত নকল (ওয়ালেট) টাকা দিবেন',
-                          '2. Exchange Rate (Real Cash vs Wallet Balance)'
+                          '২. কত টাকার বিনিময়ে কত রিয়েল টাকা দিবেন',
+                          '2. Exchange Rate (TK vs Real Cash)'
                         )}
                       </span>
                     </label>
@@ -1641,7 +1641,7 @@ export function P2pHomeSection() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
-                        {tr('ওয়ালেট / নকল টাকা (৳)', 'Wallet Balance (৳)')}
+                        {tr('টাকা (৳)', 'TK Amount (৳)')}
                       </label>
                       <input
                         type="number"
@@ -1655,7 +1655,7 @@ export function P2pHomeSection() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
-                        {tr('আসল টাকা নেবেন (৳)', 'Real Money Price (৳)')}
+                        {tr('রিয়েল টাকা (৳)', 'Real Cash (৳)')}
                       </label>
                       <input
                         type="number"
@@ -1671,8 +1671,8 @@ export function P2pHomeSection() {
 
                   <div className="bonus-card rounded-xl p-2.5 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 overflow-hidden">
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      {formatTk(Number(walletPkgInput) || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
-                      {formatTk(Number(realPriceInput) || 950)} {tr('আসল টাকা', 'Real Cash')}
+                      {formatTk(Number(walletPkgInput) || 1000)} {tr('টাকা', 'TK')} ={' '}
+                      {formatTk(Number(realPriceInput) || 950)} {tr('রিয়েল টাকা', 'Real Cash')}
                     </span>
                     <span className="font-num text-[11px] shrink-0 [overflow-wrap:anywhere]">
                       {tr('হাজারে', 'Per 1k')} ৳{computedPer1kRate}
@@ -1684,7 +1684,7 @@ export function P2pHomeSection() {
                 <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-3">
                   <div className="text-xs font-bold text-[var(--text)]">
                     {tr(
-                      `৩. যেসব পেমেন্ট সিস্টেমের মাধ্যমে আসল টাকা নিবেন (সর্বোচ্চ ${MAX_P2P_PAYMENT_ACCOUNTS}টি)`,
+                      `৩. যেসব পেমেন্ট সিস্টেমের মাধ্যমে রিয়েল টাকা নিবেন (সর্বোচ্চ ${MAX_P2P_PAYMENT_ACCOUNTS}টি)`,
                       `3. Your Payment Receiving Systems (Up to ${MAX_P2P_PAYMENT_ACCOUNTS})`
                     )}
                   </div>
@@ -1914,7 +1914,7 @@ export function P2pHomeSection() {
                             </div>
                             {t.realAmount !== undefined && (
                               <div className="font-num text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-0.5 [overflow-wrap:anywhere]">
-                                {tr('ওয়ালেট', 'Wallet')}: {formatTk(t.amount)} · {tr('আসল পেমেন্ট', 'Real Payment')}:{' '}
+                                {tr('টাকা', 'TK')}: {formatTk(t.amount)} · {tr('রিয়েল টাকা', 'Real Cash')}:{' '}
                                 {formatTk(t.realAmount)}
                               </div>
                             )}

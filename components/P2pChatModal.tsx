@@ -29,7 +29,7 @@ import { useTelecom } from './TelecomContext';
 const QUICK_REPLIES_BN = [
   'ভাই, আপনি কি এখন অনলাইনে আছেন?',
   'পেমেন্ট নম্বরটি দিন প্লিজ',
-  'আসল টাকা পাঠিয়েছি, চেক করুন',
+  'রিয়েল টাকা পাঠিয়েছি, চেক করুন',
   'ব্যালেন্স পেয়েছি, ধন্যবাদ!',
 ];
 
@@ -464,9 +464,9 @@ export function P2pChatSystemOverlay() {
                         : tr('বাই রেট', 'Buy Rate')}
                       :{' '}
                       <strong className="font-num text-[var(--text)]">
-                        {formatTk(partnerSummary.p2pWalletPackage || 1000)} {tr('ওয়ালেট', 'Wallet')} ={' '}
+                        {formatTk(partnerSummary.p2pWalletPackage || 1000)} {tr('টাকা', 'TK')} ={' '}
                         {formatTk(partnerSummary.p2pRealPrice || partnerSummary.p2pRate || 1000)}{' '}
-                        {tr('আসল', 'Real')}
+                        {tr('রিয়েল টাকা', 'Real Cash')}
                       </strong>
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -491,9 +491,9 @@ export function P2pChatSystemOverlay() {
                         <span>{tr('চলমান P2P ডিল (পেন্ডিং)', 'Active P2P Trade (Pending)')}</span>
                       </div>
                       <span className="font-num font-bold text-[var(--text)] min-w-0 [overflow-wrap:anywhere] text-right">
-                        {formatTk(pendingTradeWithPartner.amount)} {tr('ওয়ালেট', 'Wallet')}
+                        {formatTk(pendingTradeWithPartner.amount)} {tr('টাকা', 'TK')}
                         {pendingTradeWithPartner.realAmount
-                          ? ` / ${formatTk(pendingTradeWithPartner.realAmount)} ${tr('আসল', 'Real')}`
+                          ? ` / ${formatTk(pendingTradeWithPartner.realAmount)} ${tr('রিয়েল টাকা', 'Real Cash')}`
                           : ''}
                       </span>
                     </div>

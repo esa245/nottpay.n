@@ -437,6 +437,7 @@ export interface UserGig {
   title: string;
   description?: string;
   price: number;
+  realCashAmount?: number;
   regularPrice?: number;
   deliveryTime: string;
   inputLabel: string;
@@ -465,6 +466,7 @@ export interface GigOrder {
   buyerNote?: string;
   buyerOrderId?: string;
   amount: number;
+  realCashAmount?: number;
   paidBonus: number;
   paidMain: number;
   deliveryProof?: string;

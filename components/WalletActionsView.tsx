@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Copy,
@@ -10,13 +9,11 @@ import {
   Globe,
   HandCoins,
   Loader2,
-  Shield,
   UserCheck,
   Wallet,
   Zap,
 } from 'lucide-react';
 import { auth } from '@/lib/firebase';
-import { ADMIN_EMAIL } from '@/lib/firebaseConfig';
 import {
   bestCampaign,
   formatTk,
@@ -86,23 +83,7 @@ export function RechargeView() {
   const [simType, setSimType] = useState<'Prepaid' | 'Postpaid'>('Prepaid');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
-  const [apiState, setApiState] = useState<{
-    loading: boolean;
-    configured: boolean;
-    hasKey: boolean;
-    hasUrl: boolean;
-    reason?: string;
-    manualMode: boolean;
-  }>({
-    loading: true,
-    configured: false,
-    hasKey: false,
-    hasUrl: false,
-    manualMode: false,
-  });
 
-  const isAdmin =
-    (auth.currentUser?.email || '').toLowerCase() === ADMIN_EMAIL || me?.role === 'admin';
   const totalBalance = (Number(me?.balance) || 0) + (Number(me?.bonus) || 0);
 
   useEffect(() => {
@@ -110,47 +91,6 @@ export function RechargeView() {
       setPrefillNumber('');
     };
   }, [setPrefillNumber]);
-
-  useEffect(() => {
-    let active = true;
-    const loadConfig = async () => {
-      try {
-        const token = await auth.currentUser?.getIdToken();
-        if (!token || !active) {
-          if (active) setApiState((prev) => ({ ...prev, loading: false }));
-          return;
-        }
-        const res = await fetch('/api/recharge?action=config', {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        });
-        const data = (await res.json()) as {
-          configured?: boolean;
-          hasKey?: boolean;
-          hasUrl?: boolean;
-          reason?: string;
-          manualMode?: boolean;
-        };
-        if (!active) return;
-        setApiState({
-          loading: false,
-          configured: Boolean(data.configured),
-          hasKey: Boolean(data.hasKey),
-          hasUrl: Boolean(data.hasUrl),
-          reason: data.reason,
-          manualMode: Boolean(data.manualMode),
-        });
-      } catch {
-        if (active) {
-          setApiState((prev) => ({ ...prev, loading: false }));
-        }
-      }
-    };
-    void loadConfig();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const effectiveOpId = selectedOpId || activeOps[0]?.id || '';
   const selectedOp = activeOps.find((o) => o.id === effectiveOpId);
@@ -254,8 +194,8 @@ export function RechargeView() {
     <div className="pb-10">
       <InnerTopBar title={tr('মোবাইল রিচার্জ', 'Mobile Recharge')} />
 
-      <form onSubmit={handleSubmit} className="max-w-lg mx-auto p-4 md:p-6 space-y-4">
-        {/* Wallet Balance + Live API Status Card */}
+      <div className="max-w-lg mx-auto px-4 md:px-6 pt-4 space-y-4">
+        {/* Wallet Balance Card */}
         <div
           className="rounded-2xl p-4 text-white shadow-md flex flex-wrap items-center justify-between gap-3 overflow-hidden"
           style={{
@@ -280,58 +220,26 @@ export function RechargeView() {
               {formatTk(me?.bonus || 0)}
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <span className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1 text-[11px] font-bold">
-              <Zap className="h-3.5 w-3.5 text-[var(--neon-green)]" />
-              <span>
-                {apiState.loading
-                  ? tr('লোড হচ্ছে...', 'Loading...')
-                  : apiState.configured
-                  ? tr('অটো API রিচার্জ', 'Auto API Recharge')
-                  : apiState.manualMode
-                  ? tr('ম্যানুয়াল রিচার্জ', 'Manual Recharge')
-                  : tr('API সেটআপ বাকি', 'API Setup Pending')}
-              </span>
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('#/gigs/recharge')}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-bold text-white transition-colors"
+          >
+            <Zap className="h-3.5 w-3.5 text-[var(--neon-green)]" />
+            <span>{tr('রিচার্জ গিগ', 'Recharge Gigs')}</span>
+          </button>
         </div>
 
-        {!apiState.loading && !apiState.configured && !apiState.manualMode && (
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs leading-relaxed text-[var(--text)]">
-                <div className="font-bold text-sm">
-                  {tr('রিচার্জ প্রোভাইডার API সংযোগ বাকি আছে', 'Recharge Provider API Not Connected')}
-                </div>
-                <p className="mt-0.5 text-[var(--muted)]">
-                  {!apiState.hasKey
-                    ? tr(
-                        'সার্ভারের Settings -> Secrets-এ RECHARGE_API_KEY এবং এডমিন সেটিংসে প্রোভাইডারের API URL সেট করুন।',
-                        'Set RECHARGE_API_KEY in Server Secrets and configure the provider API URL in Admin Settings.'
-                      )
-                    : apiState.reason === 'invalid_url'
-                    ? tr('সঠিক https:// রিচার্জ API URL দিন।', 'Provide a valid https:// recharge API URL.')
-                    : tr(
-                        'অটো রিচার্জ চালু করতে এডমিন প্যানেল সেটিংস থেকে আপনার রিচার্জ প্রোভাইডার API URL দিন।',
-                        'Add your recharge provider API URL in Admin Panel Settings to enable auto top-up.'
-                      )}
-                </p>
-              </div>
-            </div>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate('#/admin')}
-                className="inline-flex items-center gap-1.5 min-h-[36px] rounded-xl px-3.5 text-xs font-bold text-white"
-                style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-              >
-                <Shield className="h-3.5 w-3.5" />
-                <span>{tr('এডমিন সেটিংসে যান', 'Go to Admin Settings')}</span>
-              </button>
-            )}
-          </div>
-        )}
+        {/* User Service Gig System right at the top */}
+        <GigShowcaseStrip
+          defaultCategory="recharge"
+          showCategoryTabs={false}
+          title={tr('মোবাইল রিচার্জ গিগ সিস্টেম', 'Mobile Recharge Gig System')}
+          subtitle={tr('নিজের রিচার্জ গিগ যোগ করে আয় করুন অথবা সেলার থেকে অর্ডার করুন', 'Create your recharge gig to earn or order directly from sellers')}
+        />
+      </div>
+
+      <form onSubmit={handleSubmit} className="max-w-lg mx-auto p-4 md:p-6 space-y-4">
 
         {activeOps.length > 0 && (
           <div>
@@ -404,22 +312,13 @@ export function RechargeView() {
 
         <button
           type="submit"
-          disabled={busy || (!apiState.loading && !apiState.configured && !apiState.manualMode)}
+          disabled={busy}
           className="w-full min-h-[48px] rounded-2xl font-bold text-base text-white shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60"
           style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
         >
           {busy ? tr('রিচার্জ পাঠানো হচ্ছে...', 'Sending Recharge...') : tr('রিচার্জ করুন', 'Recharge Now')}
         </button>
       </form>
-
-      <div className="max-w-lg mx-auto px-4 md:px-6 mt-2">
-        <GigShowcaseStrip
-          defaultCategory="recharge"
-          showCategoryTabs={false}
-          title={tr('ইউজার মোবাইল রিচার্জ গিগ', 'User Mobile Recharge Gigs')}
-          subtitle={tr('অন্যদের থেকে রিচার্জ কিনুন বা নিজের গিগ যোগ করে আয় করুন', 'Order from sellers or add your recharge gig to earn')}
-        />
-      </div>
     </div>
   );
 }

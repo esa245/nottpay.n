@@ -2411,8 +2411,12 @@ export function AdminPanelView() {
                             </span>
                           </div>
                           <div className="font-num text-xs text-[var(--muted)] mt-0.5">
-                            {lang === 'bn' ? meta.bn : meta.en} · {g.subBrand} · {formatTk(g.price)} ·{' '}
-                            {tr('সেলার:', 'Seller:')} {g.sellerName} ({g.sellerPhone}) · {g.completedCount || 0}{' '}
+                            {lang === 'bn' ? meta.bn : meta.en} · {g.subBrand} · {formatTk(g.price)}{' '}
+                            {tr('টাকা', 'TK')}
+                            {Number(g.realCashAmount) > 0
+                              ? ` ⇄ ${formatTk(Number(g.realCashAmount))} ${tr('রিয়েল টাকা', 'Real Cash')}`
+                              : ''}{' '}
+                            · {tr('সেলার:', 'Seller:')} {g.sellerName} ({g.sellerPhone}) · {g.completedCount || 0}{' '}
                             {tr('সম্পন্ন', 'done')}
                           </div>
                         </div>
@@ -3075,12 +3079,12 @@ export function AdminPanelView() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-sm text-[var(--text)]">
-                    {tr('SMM প্যানেল রিয়েল API সেটিংস', 'SMM Panel Real API Settings')}
+                    {tr('SMM প্রোভাইডার API (ঐচ্ছিক)', 'SMM Provider API (Optional)')}
                   </h3>
                   <p className="text-[11px] text-[var(--muted)] mt-0.5">
                     {tr(
-                      'API Key (SMM_API_KEY) সার্ভারের Secrets-এ রাখুন এবং নিচে প্রোভাইডারের API URL দিন',
-                      'Store API Key (SMM_API_KEY) in server secrets and enter provider API URL below'
+                      'এটি ছাড়াও ডাইরেক্ট ও গিগ সিস্টেম চালু থাকবে; চাইলে এক্সটার্নাল প্রোভাইডার URL যোগ করতে পারেন',
+                      'Direct orders & Gigs work without this; optionally connect an external provider URL'
                     )}
                   </p>
                 </div>
@@ -3175,12 +3179,12 @@ export function AdminPanelView() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-sm text-[var(--text)]">
-                    {tr('মোবাইল রিচার্জ রিয়েল API সেটিংস', 'Mobile Recharge Real API Settings')}
+                    {tr('মোবাইল রিচার্জ প্রোভাইডার API (ঐচ্ছিক)', 'Mobile Recharge Provider API (Optional)')}
                   </h3>
                   <p className="text-[11px] text-[var(--muted)] mt-0.5">
                     {tr(
-                      'API Key (RECHARGE_API_KEY) সার্ভারের Secrets-এ রাখুন এবং নিচে প্রোভাইডারের API URL দিন',
-                      'Store API Key (RECHARGE_API_KEY) in server secrets and enter provider API URL below'
+                      'গিগ ও ডাইরেক্ট রিচার্জ সবসময় চালু থাকবে; চাইলে অটো প্রোভাইডার URL যোগ করতে পারেন',
+                      'Gigs & direct recharge stay active; optionally connect an external provider URL'
                     )}
                   </p>
                 </div>

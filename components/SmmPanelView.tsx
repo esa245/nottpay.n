@@ -11,25 +11,24 @@ import {
   Loader2,
   RefreshCw,
   Search,
-  Shield,
   ShoppingBag,
   Sparkles,
   Wallet,
 } from 'lucide-react';
 import { auth } from '@/lib/firebase';
-import { ADMIN_EMAIL } from '@/lib/firebaseConfig';
-import { formatDate, formatTk, getAdaptiveAmtClass, statusLabel } from '@/lib/constants';
+import { formatDate, formatTk, getAdaptiveAmtClass, getSvcConfig, statusLabel } from '@/lib/constants';
 import type { SmmServiceItem } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
+import { GigShowcaseStrip } from './GigsMarketView';
 
 export function SmmPanelView() {
-  const { me, orders, lang, tr, toast, navigate, setSuccessModal } = useTelecom();
+  const { me, orders, lang, tr, toast, navigate, placeOrder, setSuccessModal } = useTelecom();
+  const directSvcCfg = useMemo(() => getSvcConfig('bill', lang), [lang]);
 
   const [tab, setTab] = useState<'order' | 'history'>('order');
   const [loadingServices, setLoadingServices] = useState(true);
   const [configured, setConfigured] = useState<boolean>(true);
-  const [configReason, setConfigReason] = useState<string>('');
   const [loadError, setLoadError] = useState<string>('');
   const [services, setServices] = useState<SmmServiceItem[]>([]);
 
@@ -38,12 +37,11 @@ export function SmmPanelView() {
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [linkInput, setLinkInput] = useState<string>('');
   const [quantityInput, setQuantityInput] = useState<string>('');
+  const [directType, setDirectType] = useState<string>('');
+  const [directAmount, setDirectAmount] = useState<string>('');
+  const [directNote, setDirectNote] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(null);
-
-  const isAdmin =
-    (auth.currentUser?.email || '').toLowerCase() === ADMIN_EMAIL ||
-    me?.role === 'admin';
 
   const totalBalance = (Number(me?.balance) || 0) + (Number(me?.bonus) || 0);
 
@@ -79,11 +77,9 @@ export function SmmPanelView() {
 
         if (data.configured === false) {
           setConfigured(false);
-          setConfigReason(data.reason || 'missing_url');
           setServices([]);
         } else {
           setConfigured(true);
-          setConfigReason('');
           if (!res.ok && data.error) {
             setLoadError(data.error);
             setServices([]);
@@ -256,6 +252,48 @@ export function SmmPanelView() {
     }
   };
 
+  const effectiveDirectType = (directSvcCfg.types as readonly string[]).includes(directType)
+    ? directType
+    : directSvcCfg.types[0];
+
+  const handleDirectSmmSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanLink = linkInput.trim();
+    const qty = Math.floor(Number(quantityInput) || 0);
+    const numAmt = Math.floor(Number(directAmount) || 0);
+    if (!cleanLink) {
+      toast(tr('লিংক / প্রোফাইল আইডি দিন', 'Enter link or profile ID'), 'err');
+      return;
+    }
+    if (!(numAmt >= 10)) {
+      toast(tr('সর্বনিম্ন পরিমাণ ৳১০ দিন', 'Minimum amount is ৳10'), 'err');
+      return;
+    }
+    setSubmitting(true);
+    const id = await placeOrder({
+      amount: numAmt,
+      data: {
+        type: 'service',
+        sub: 'smm',
+        title: `SMM: ${effectiveDirectType}${qty > 0 ? ` (${qty})` : ''}`,
+        number: cleanLink,
+        note: directNote.trim().slice(0, 180) || undefined,
+      },
+    });
+    setSubmitting(false);
+    if (id) {
+      setLinkInput('');
+      setQuantityInput('');
+      setDirectAmount('');
+      setDirectNote('');
+      setTab('history');
+      setSuccessModal({
+        title: tr('SMM অর্ডার সফল!', 'SMM Order Placed!'),
+        text: tr('আপনার SMM অর্ডার প্রসেসিং এ আছে।', 'Your SMM order is being processed.'),
+      });
+    }
+  };
+
   const handleRefreshOrderStatus = async (orderId: string) => {
     setRefreshingOrderId(orderId);
     try {
@@ -382,58 +420,121 @@ export function SmmPanelView() {
 
         {tab === 'order' && (
           <div className="space-y-4">
+            {/* User Gig System at top */}
+            <GigShowcaseStrip
+              defaultCategory="all"
+              showCategoryTabs={true}
+              title={tr('ইউজার সার্ভিস গিগ ও ইনকাম', 'Service Gig System')}
+              subtitle={tr('নিজের সার্ভিস গিগ যোগ করুন অথবা সেলার থেকে সরাসরি অর্ডার করুন', 'Create your own gig to earn or order directly from sellers')}
+            />
+
             {loadingServices ? (
               <div className="glass-card p-8 flex flex-col items-center justify-center gap-3 text-center">
                 <Loader2 className="h-7 w-7 animate-spin text-[var(--purple)]" />
                 <div className="text-sm font-semibold text-[var(--muted)]">
-                  {tr('লাইভ SMM সার্ভিস তালিকা লোড হচ্ছে...', 'Loading live SMM services...')}
+                  {tr('সার্ভিস তালিকা লোড হচ্ছে...', 'Loading services...')}
                 </div>
               </div>
             ) : !configured ? (
-              <div className="glass-card p-5 space-y-3 border-amber-500/40">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="h-6 w-6 text-amber-500 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <h3 className="text-base font-bold text-[var(--text)]">
-                      {tr('SMM API প্রোভাইডার সংযোগ বাকি আছে', 'SMM API Provider Not Connected')}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
-                      {configReason === 'missing_key'
-                        ? tr(
-                            'সার্ভারের Environment Secrets-এ SMM_API_KEY এবং SMM_API_URL সেট করুন।',
-                            'Set SMM_API_KEY and SMM_API_URL in your server Environment Secrets.'
-                          )
-                        : configReason === 'invalid_url'
-                        ? tr('সঠিক https:// SMM API URL দিন।', 'Enter a valid https:// SMM API URL.')
-                        : tr(
-                            'লাইভ সার্ভিস দেখাতে এডমিন প্যানেল থেকে আপনার SMM প্রোভাইডার API URL (যেমন https://panel.com/api/v2) এবং Secrets-এ SMM_API_KEY সেট করুন।',
-                            'Configure your SMM Provider API URL (e.g. https://panel.com/api/v2) in Admin Settings and SMM_API_KEY in Secrets.'
-                          )}
-                    </p>
+              <form onSubmit={handleDirectSmmSubmit} className="glass-card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text)]">
+                    {tr('ডাইরেক্ট SMM অর্ডার করুন', 'Direct SMM Order')}
+                  </h3>
+                  <p className="text-xs text-[var(--muted)] mt-0.5">
+                    {tr(
+                      'পছন্দের SMM সার্ভিস, লিংক এবং টাকার পরিমাণ দিয়ে সরাসরি অর্ডার সাবমিট করুন',
+                      'Select service type, link, and amount to submit an SMM order directly'
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                    {tr('সার্ভিসের ধরন', 'Service Category')}
+                  </label>
+                  <select
+                    value={effectiveDirectType}
+                    onChange={(e) => setDirectType(e.target.value)}
+                    className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--purple)]"
+                  >
+                    {directSvcCfg.types.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                    {directSvcCfg.acc}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={linkInput}
+                    onChange={(e) => setLinkInput(e.target.value)}
+                    placeholder={tr('https://facebook.com/... বা প্রোফাইল লিংক', 'https://facebook.com/... or profile ID')}
+                    className="w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--purple)]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                      {tr('পরিমাণ (ঐচ্ছিক)', 'Quantity (Optional)')}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={quantityInput}
+                      onChange={(e) => setQuantityInput(e.target.value)}
+                      placeholder="1000"
+                      className="font-num w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--purple)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                      {tr('টাকার পরিমাণ (৳) *', 'Amount (৳) *')}
+                    </label>
+                    <input
+                      type="number"
+                      min={10}
+                      required
+                      value={directAmount}
+                      onChange={(e) => setDirectAmount(e.target.value)}
+                      placeholder="50"
+                      className="font-num w-full min-h-[46px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--purple)]"
+                    />
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => navigate('#/admin')}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl px-4 text-xs font-bold text-white"
-                      style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
-                    >
-                      <Shield className="h-4 w-4" />
-                      <span>{tr('এডমিন সেটিংসে যান', 'Go to Admin Settings')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void fetchServices()}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-4 text-xs font-bold"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>{tr('আবার চেক করুন', 'Check Again')}</span>
-                  </button>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
+                    {tr('নোট (ঐচ্ছিক)', 'Note (Optional)')}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={180}
+                    value={directNote}
+                    onChange={(e) => setDirectNote(e.target.value)}
+                    placeholder={tr('অতিরিক্ত নির্দেশনা থাকলে লিখুন', 'Any instructions')}
+                    className="w-full min-h-[44px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--purple)]"
+                  />
                 </div>
-              </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full min-h-[48px] rounded-2xl font-bold text-base text-white shadow-lg transition-transform active:scale-[0.98] disabled:opacity-55"
+                  style={{ background: 'linear-gradient(135deg, var(--primary), var(--purple))' }}
+                >
+                  {submitting
+                    ? tr('অর্ডার প্রসেস হচ্ছে...', 'Submitting...')
+                    : tr('অর্ডার সাবমিট করুন', 'Submit Order')}
+                </button>
+              </form>
             ) : loadError ? (
               <div className="glass-card p-5 space-y-3 border-red-500/40">
                 <div className="flex items-start gap-2.5 text-sm text-red-600 dark:text-red-400 font-semibold">

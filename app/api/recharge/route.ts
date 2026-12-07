@@ -428,20 +428,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!cfg.manualMode && (!cfg.apiKey || !cfg.apiUrl)) {
-    return NextResponse.json(
-      {
-        error:
-          cfg.missingReason === 'missing_key'
-            ? 'রিচার্জ API Key (RECHARGE_API_KEY) সার্ভারের Secrets-এ সেট করা নেই'
-            : cfg.missingReason === 'invalid_url'
-            ? 'সঠিক https:// রিচার্জ প্রোভাইডার API URL দিন'
-            : 'রিচার্জ প্রোভাইডার API URL এখনো সেট করা হয়নি — এডমিন সেটিংস থেকে URL দিন',
-      },
-      { status: 400 }
-    );
-  }
-
   const profile = await rtdbGet<UserProfile>(`users/${user.uid}`, user.idToken);
   if (!profile) {
     return NextResponse.json({ error: 'ইউজার প্রোফাইল পাওয়া যায়নি' }, { status: 404 });
