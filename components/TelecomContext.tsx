@@ -324,6 +324,8 @@ interface TelecomContextValue {
   verifyAdminPassword: (pass: string) => boolean;
   prefillNumber: string;
   setPrefillNumber: (num: string) => void;
+  prefillAmount: string;
+  setPrefillAmount: (amt: string) => void;
   placeOrder: (payload: PlaceOrderPayload) => Promise<string | null>;
   lookupUserByPhone: (rawPhone: string) => Promise<RecipientLookup | null>;
   transferToUser: (payload: {
@@ -425,8 +427,8 @@ interface TelecomContextValue {
 const TelecomContext = createContext<TelecomContextValue | null>(null);
 
 function parseHashToRoute(rawHash: string): RoutePath {
-  const clean = (rawHash || '#/').replace(/^#/, '');
-  const seg = clean.split('/').filter(Boolean);
+  const [pathOnly] = (rawHash || '#/').replace(/^#/, '').split('?');
+  const seg = pathOnly.split('/').filter(Boolean);
   const head = seg[0] || '';
   if (head === '') return { page: 'home' };
   if (head === 'offers') return { page: 'offers', operatorId: seg[1] };
@@ -555,6 +557,7 @@ export function TelecomProvider({
     loadLocalSnapshot('nottpay_cached_share_feed', [])
   );
   const [prefillNumber, setPrefillNumber] = useState<string>('');
+  const [prefillAmount, setPrefillAmount] = useState<string>('');
 
   const pendingRegRef = useRef<{
     name: string;
@@ -4296,6 +4299,8 @@ export function TelecomProvider({
     verifyAdminPassword,
     prefillNumber,
     setPrefillNumber,
+    prefillAmount,
+    setPrefillAmount,
     placeOrder,
     lookupUserByPhone,
     transferToUser,

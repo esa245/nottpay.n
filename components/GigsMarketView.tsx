@@ -11,6 +11,7 @@ import {
   Edit3,
   Gamepad2,
   Gift,
+  Globe,
   MessageCircle,
   Pause,
   Play,
@@ -25,6 +26,7 @@ import {
   Wallet,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   formatDate,
@@ -273,7 +275,7 @@ function GigFormModal({
                     category === 'recharge'
                       ? 'যেমন: সব সিমে ১০০৳ তাৎক্ষণিক রিচার্জ'
                       : category === 'offer'
-                      ? 'যেমন: GP ৪০ জিবি + ৫০০ মিনিট ৩০ দিন ড্রাইভ'
+                      ? 'যেমন: GP ৪০ জিবি + ৫০০ মিনিট ৩০ দিন অফার'
                       : category === 'game'
                       ? 'যেমন: Free Fire ৫২০ ডায়মন্ড ইনস্ট্যান্ট টপ-আপ'
                       : 'যেমন: Google Play $10 গিফট কার্ড রিডিম কোড',
@@ -1024,9 +1026,99 @@ export function GigShowcaseStrip({
 }
 
 /* =========================================================================
-   FULL GIG MARKETPLACE VIEW (#/gigs)
+   GIG-FIRST / SITE-SERVICE SWITCHER BAR
 ========================================================================= */
-export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: GigCategory | 'all' }) {
+export function useInitialServiceMode(): 'gigs' | 'site' {
+  const [mode] = useState<'gigs' | 'site'>(() => {
+    if (typeof window !== 'undefined' && window.location.hash.includes('mode=site')) {
+      return 'site';
+    }
+    return 'gigs';
+  });
+  return mode;
+}
+
+export function ServiceGigModeBar({
+  mode,
+  onChangeMode,
+  gigCount,
+  gigLabel,
+  siteLabel,
+  className = '',
+}: {
+  mode: 'gigs' | 'site';
+  onChangeMode: (next: 'gigs' | 'site') => void;
+  gigCount?: number;
+  gigLabel?: string;
+  siteLabel?: string;
+  className?: string;
+}) {
+  const { tr } = useTelecom();
+
+  return (
+    <div
+      className={`rounded-2xl border border-[var(--line)] bg-[var(--card)] p-1.5 grid grid-cols-2 gap-1.5 shadow-xs ${className}`}
+    >
+      <button
+        type="button"
+        onClick={() => onChangeMode('gigs')}
+        className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs sm:text-sm font-bold transition-all ${
+          mode === 'gigs'
+            ? 'text-white shadow-sm'
+            : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+        }`}
+        style={
+          mode === 'gigs'
+            ? { background: 'linear-gradient(135deg, var(--p), var(--p2))' }
+            : undefined
+        }
+      >
+        <BriefcaseBusiness className="h-4 w-4 shrink-0" />
+        <span className="truncate">{gigLabel || tr('ইউজার গিগ সেবা', 'User Gigs')}</span>
+        {typeof gigCount === 'number' && (
+          <span
+            className={`font-num rounded-full px-1.5 py-0.5 text-[10px] font-extrabold shrink-0 ${
+              mode === 'gigs'
+                ? 'bg-white/25 text-white'
+                : 'bg-[var(--bg)] text-[var(--p)]'
+            }`}
+          >
+            {gigCount}
+          </span>
+        )}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onChangeMode('site')}
+        className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs sm:text-sm font-bold transition-all ${
+          mode === 'site'
+            ? 'text-white shadow-sm'
+            : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+        }`}
+        style={
+          mode === 'site'
+            ? { background: 'linear-gradient(135deg, var(--p), var(--p2))' }
+            : undefined
+        }
+      >
+        <Globe className="h-4 w-4 shrink-0" />
+        <span className="truncate">{siteLabel || tr('সাইটের সেবা', 'Site Service')}</span>
+      </button>
+    </div>
+  );
+}
+
+/* =========================================================================
+   FULL GIG MARKETPLACE VIEW (#/gigs & Locked Category Pages)
+========================================================================= */
+export function GigsMarketView({
+  initialCategory = 'all',
+  lockedCategory,
+}: {
+  initialCategory?: GigCategory | 'all';
+  lockedCategory?: GigCategory;
+}) {
   const {
     uid,
     me,
@@ -1040,17 +1132,26 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
     updateUserGig,
     deleteUserGig,
     openP2pChatWith,
+    navigate,
   } = useTelecom();
 
+  const initialMode = useInitialServiceMode();
+  const [hubMode, setHubMode] = useState<'gigs' | 'site'>(() =>
+    lockedCategory ? 'gigs' : initialMode
+  );
   const [mainTab, setMainTab] = useState<'market' | 'my_gigs' | 'orders'>(
     pendingGigSellerOrdersCount > 0 ? 'orders' : 'market'
   );
-  const [catFilter, setCatFilter] = useState<GigCategory | 'all'>(initialCategory);
+  const [catFilter, setCatFilter] = useState<GigCategory | 'all'>(
+    lockedCategory || initialCategory
+  );
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingGig, setEditingGig] = useState<UserGig | null>(null);
   const [buyTarget, setBuyTarget] = useState<UserGig | null>(null);
   const [deliverTarget, setDeliverTarget] = useState<GigOrder | null>(null);
+
+  const effectiveCatFilter: GigCategory | 'all' = lockedCategory || catFilter;
 
   const sellerOnlineMap = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -1059,8 +1160,11 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
   }, [p2pUsers]);
 
   const myGigs = useMemo(
-    () => userGigs.filter((g) => g.sellerUid === uid),
-    [userGigs, uid]
+    () =>
+      userGigs.filter(
+        (g) => g.sellerUid === uid && (!lockedCategory || g.category === lockedCategory)
+      ),
+    [userGigs, uid, lockedCategory]
   );
 
   const incomingSellerOrders = useMemo(
@@ -1077,7 +1181,7 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
     const q = search.trim().toLowerCase();
     return userGigs.filter((g) => {
       if (g.active === false) return false;
-      if (catFilter !== 'all' && g.category !== catFilter) return false;
+      if (effectiveCatFilter !== 'all' && g.category !== effectiveCatFilter) return false;
       if (!q) return true;
       return (
         g.title.toLowerCase().includes(q) ||
@@ -1086,20 +1190,132 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
         (g.description || '').toLowerCase().includes(q)
       );
     });
-  }, [userGigs, catFilter, search]);
+  }, [userGigs, effectiveCatFilter, search]);
 
   const totalGigIncome = Number(me?.gigEarnedTotal) || 0;
   const totalGigDone = Number(me?.gigOrdersDone) || 0;
   const incomeStr = formatCurr(totalGigIncome);
+  const activeGigsCount = useMemo(
+    () =>
+      userGigs.filter(
+        (g) => g.active !== false && (!lockedCategory || g.category === lockedCategory)
+      ).length,
+    [userGigs, lockedCategory]
+  );
+
+  const lockedMeta = lockedCategory ? getGigCategoryMeta(lockedCategory) : null;
+  const pageTitle = lockedMeta
+    ? lang === 'bn'
+      ? `${lockedMeta.bn} গিগ`
+      : `${lockedMeta.en} Gigs`
+    : tr('গিগ দেওয়ার ও নেওয়ার সাইট', 'Service Gig Marketplace');
+  const pageSub = lockedMeta
+    ? tr('গিগ থেকে সেবা নিন অথবা নিজে গিগ দিয়ে আয় করুন', 'Order Gigs or Publish Your Own to Earn')
+    : tr('আগে ইউজার গিগ সেবা পাবেন · চাইলে সাইটের সেবাও নিতে পারবেন', 'User Gigs First · Switch to Site Services Anytime');
+
+  const siteServicesList = [
+    {
+      title: tr('মোবাইল রিচার্জ (সাইট সেবা)', 'Mobile Recharge (Site Service)'),
+      desc: tr('সরাসরি সাইট থেকে যেকোনো মোবাইল নম্বরে রিচার্জ করুন', 'Direct site recharge to any mobile number'),
+      route: '#/recharge?mode=site',
+      color: '#16a34a',
+      Icon: Smartphone,
+    },
+    {
+      title: tr('স্পেশাল অফার (সাইট সেবা)', 'Special Offers (Site Service)'),
+      desc: tr('সাইটের সব অপারেটরের ইন্টারনেট, মিনিট ও বান্ডেল অফার', 'Site internet, minute & bundle offers by operator'),
+      route: '#/offers?mode=site',
+      color: '#ec4899',
+      Icon: Gift,
+    },
+    {
+      title: tr('গিফট কার্ড (সাইট সেবা)', 'Gift Card (Site Service)'),
+      desc: tr('সরাসরি সাইটের মাধ্যমে গিফট কার্ড রিকোয়েস্ট পাঠান', 'Submit direct site gift card requests'),
+      route: '#/svc/gift?mode=site',
+      color: '#0ea5e9',
+      Icon: Tag,
+    },
+    {
+      title: tr('SMM প্যানেল (সাইট সেবা)', 'SMM Panel (Site Service)'),
+      desc: tr('সোশ্যাল মিডিয়া সার্ভিস ও সরাসরি অর্ডার', 'Social media services & direct ordering'),
+      route: '#/smm',
+      color: '#f59e0b',
+      Icon: Zap,
+    },
+  ];
 
   return (
     <div className="pb-12">
-      <InnerTopBar
-        title={tr('সার্ভিস গিগ মার্কেট', 'Service Gig Market')}
-        subtitle={tr('রিচার্জ, অফার, গেম টপ-আপ ও গিফট কার্ড দিয়ে আয় করুন', 'Create Gigs & Earn Money')}
-      />
+      <InnerTopBar title={pageTitle} subtitle={pageSub} />
 
       <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-4">
+        {!lockedCategory && (
+          <ServiceGigModeBar
+            mode={hubMode}
+            onChangeMode={setHubMode}
+            gigCount={activeGigsCount}
+            gigLabel={tr('ইউজার গিগ (আগে)', 'User Gigs (First)')}
+            siteLabel={tr('সাইটের সেবা', 'Site Services')}
+          />
+        )}
+
+        {hubMode === 'site' && !lockedCategory ? (
+          <div className="space-y-3">
+            <div className="glass-card p-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-[var(--text)]">
+                  {tr('সাইটের সরাসরি সেবাসমূহ', 'Direct Site Services')}
+                </h3>
+                <p className="text-xs text-[var(--muted)]">
+                  {tr(
+                    'যেকোনো সেবায় ট্যাপ করে সরাসরি সাইট থেকে অর্ডার করুন',
+                    'Tap any service below to order directly from the site'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHubMode('gigs')}
+                className="rounded-xl border border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))] px-3 py-1.5 text-xs font-bold text-[var(--p)]"
+              >
+                {tr('ইউজার গিগে ফিরুন', 'Back to Gigs')}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {siteServicesList.map((s) => (
+                <button
+                  key={s.route}
+                  type="button"
+                  onClick={() => navigate(s.route)}
+                  className="glass-card p-4 flex items-center justify-between gap-3 text-left hover:border-[var(--p)] transition-all active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${s.color} 15%, var(--card))`,
+                        color: s.color,
+                      }}
+                    >
+                      <s.Icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[var(--text)] truncate">
+                        {s.title}
+                      </div>
+                      <div className="text-xs text-[var(--muted)] line-clamp-2 mt-0.5">
+                        {s.desc}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Seller Income & Create CTA Banner */}
         <div
           className="rounded-3xl p-4 sm:p-5 text-white shadow-lg overflow-hidden"
@@ -1154,7 +1370,7 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
                 : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
-            {tr('সকল গিগ', 'Browse Gigs')} ({userGigs.filter((g) => g.active !== false).length})
+            {tr('সকল গিগ', 'Browse Gigs')} ({activeGigsCount})
           </button>
           <button
             type="button"
@@ -1204,34 +1420,36 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
               </div>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-              <button
-                type="button"
-                onClick={() => setCatFilter('all')}
-                className={`min-h-[38px] rounded-xl px-3.5 text-xs font-bold whitespace-nowrap shrink-0 border transition-colors ${
-                  catFilter === 'all'
-                    ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)]'
-                    : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
-                }`}
-              >
-                {tr('সব ক্যাটাগরি', 'All Categories')}
-              </button>
-              {GIG_CATEGORIES.map((c) => (
+            {!lockedCategory && (
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 <button
-                  key={c.id}
                   type="button"
-                  onClick={() => setCatFilter(c.id)}
-                  className={`inline-flex items-center gap-1.5 min-h-[38px] rounded-xl px-3.5 text-xs font-bold whitespace-nowrap shrink-0 border transition-colors ${
-                    catFilter === c.id
+                  onClick={() => setCatFilter('all')}
+                  className={`min-h-[38px] rounded-xl px-3.5 text-xs font-bold whitespace-nowrap shrink-0 border transition-colors ${
+                    effectiveCatFilter === 'all'
                       ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)]'
                       : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
                   }`}
                 >
-                  <GigCategoryIcon category={c.id} className="h-3.5 w-3.5" />
-                  <span>{lang === 'bn' ? c.bn : c.en}</span>
+                  {tr('সব ক্যাটাগরি', 'All Categories')}
                 </button>
-              ))}
-            </div>
+                {GIG_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCatFilter(c.id)}
+                    className={`inline-flex items-center gap-1.5 min-h-[38px] rounded-xl px-3.5 text-xs font-bold whitespace-nowrap shrink-0 border transition-colors ${
+                      effectiveCatFilter === c.id
+                        ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)]'
+                        : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
+                    }`}
+                  >
+                    <GigCategoryIcon category={c.id} className="h-3.5 w-3.5" />
+                    <span>{lang === 'bn' ? c.bn : c.en}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {marketGigs.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1693,6 +1911,8 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
             </section>
           </div>
         )}
+          </>
+        )}
       </div>
 
       <GigFormModal
@@ -1701,7 +1921,7 @@ export function GigsMarketView({ initialCategory = 'all' }: { initialCategory?: 
           setFormOpen(false);
           setEditingGig(null);
         }}
-        initialCategory={catFilter === 'all' ? 'recharge' : catFilter}
+        initialCategory={effectiveCatFilter === 'all' ? 'recharge' : effectiveCatFilter}
         editingGig={editingGig}
       />
       <BuyGigModal gig={buyTarget} onClose={() => setBuyTarget(null)} />

@@ -374,6 +374,8 @@ function TelecomContent() {
         viewNode =
           route.serviceKey === 'bill' ? (
             <SmmPanelView />
+          ) : route.serviceKey === 'game' ? (
+            <GigsMarketView initialCategory="game" lockedCategory="game" />
           ) : (
             <ServiceView serviceKey={route.serviceKey} />
           );

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronRight, Gift, Sparkles, Star, TrendingUp, X } from 'lucide-react';
+import { Gift, Star, TrendingUp, X } from 'lucide-react';
 import {
   bestCampaign,
   formatTk,
@@ -19,58 +19,47 @@ import type { Offer } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox } from './BrandMedia';
-import { GigShowcaseStrip } from './GigsMarketView';
+import { GigShowcaseStrip, ServiceGigModeBar, useInitialServiceMode } from './GigsMarketView';
 
 export function OffersOperatorGrid() {
-  const { ops, offers, me, navigate, tr } = useTelecom();
-  const isAgent = isAgentUser(me);
+  const { ops, userGigs, navigate, tr } = useTelecom();
+  const initialMode = useInitialServiceMode();
+  const [mode, setMode] = useState<'gigs' | 'site'>(initialMode);
   const activeOps = useMemo(() => ops.filter((o) => o.active !== false), [ops]);
-  const agentOfferCount = useMemo(
-    () => offers.filter((o) => o.active !== false && (o.audience === 'agent' || Boolean(o.agentPrice))).length,
-    [offers]
+  const offerGigCount = useMemo(
+    () => userGigs.filter((g) => g.active !== false && g.category === 'offer').length,
+    [userGigs]
   );
 
   return (
     <div className="pb-10">
       <InnerTopBar
         title={tr('স্পেশাল অফার', 'Hot Offers')}
-        subtitle={tr('আপনার পছন্দের অপারেটর বেছে নিন', 'Choose your preferred operator')}
+        subtitle={
+          mode === 'gigs'
+            ? tr('ইউজারদের স্পেশাল অফার গিগ আগে দেখুন বা নিজে গিগ দিন', 'User offer gigs first or add your own')
+            : tr('আপনার পছন্দের অপারেটর বেছে নিন', 'Choose your preferred operator')
+        }
       />
 
       <div className="px-4 md:px-6 -mt-6 relative z-10 space-y-4">
-        {/* Agent & Drive Offers Hub Banner */}
-        <button
-          type="button"
-          onClick={() => navigate('#/agent-offers')}
-          className="w-full rounded-3xl p-4 text-left text-white shadow-md flex items-center justify-between gap-3 transition-transform active:scale-[0.99]"
-          style={{
-            background: isAgent
-              ? 'linear-gradient(135deg, #b45309, #f59e0b)'
-              : 'linear-gradient(135deg, var(--p), var(--p2))',
-          }}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20">
-              <Sparkles className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm sm:text-base font-extrabold truncate">
-                {isAgent
-                  ? tr('এজেন্ট স্পেশাল ও পাইকারি অফার', 'Agent Special & Wholesale Offers')
-                  : tr('সব এজেন্ট ও ড্রাইভ অফার একসাথে দেখুন', 'Explore All Agent & Drive Offers')}
-              </div>
-              <div className="text-xs text-white/90 truncate">
-                {tr(
-                  `${agentOfferCount}টি বিশেষ অফার · পাইকারি রেট ও কমিশন সুবিধা`,
-                  `${agentOfferCount} special offers · Wholesale rates & commission`
-                )}
-              </div>
-            </div>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0" />
-        </button>
+        <ServiceGigModeBar
+          mode={mode}
+          onChangeMode={setMode}
+          gigCount={offerGigCount}
+          gigLabel={tr('অফার গিগ (আগে)', 'Offer Gigs (First)')}
+          siteLabel={tr('সাইটের অফার', 'Site Offers')}
+        />
 
-        {activeOps.length > 0 ? (
+        {mode === 'gigs' ? (
+          <GigShowcaseStrip
+            defaultCategory="offer"
+            showCategoryTabs={false}
+            maxItems={24}
+            title={tr('ইউজার স্পেশাল অফার গিগ', 'User Special Offer Gigs')}
+            subtitle={tr('অন্যান্য ইউজারদের স্পেশাল অফার বা নিজের অফার গিগ যোগ করে আয় করুন', 'Order user special offers or add your own offer gig')}
+          />
+        ) : activeOps.length > 0 ? (
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {activeOps.map((o, i) => (
               <button
@@ -97,13 +86,6 @@ export function OffersOperatorGrid() {
             <p className="text-sm font-medium">{tr('এখনো কোনো অপারেটর নেই', 'No operators available yet')}</p>
           </div>
         )}
-
-        <GigShowcaseStrip
-          defaultCategory="offer"
-          showCategoryTabs={false}
-          title={tr('ইউজার স্পেশাল অফার গিগ', 'User Special Offer Gigs')}
-          subtitle={tr('অন্যান্য ইউজারদের ড্রাইভ অফার বা নিজের অফার গিগ যোগ করে আয় করুন', 'Order user special offers or add your own offer gig')}
-        />
       </div>
     </div>
   );
@@ -132,14 +114,6 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
         if (isAgent && o.audience === 'user') return false;
         return true;
       }),
-    [offers, operatorId, isAgent]
-  );
-
-  const hiddenAgentOfferCount = useMemo(
-    () =>
-      isAgent
-        ? 0
-        : offers.filter((o) => o.operatorId === operatorId && o.active !== false && o.audience === 'agent').length,
     [offers, operatorId, isAgent]
   );
 
@@ -277,25 +251,6 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
 
       {/* Offer Rows */}
       <div className="md:px-6 md:pt-4 space-y-3">
-        {hiddenAgentOfferCount > 0 && (
-          <button
-            type="button"
-            onClick={() => navigate('#/agent-offers')}
-            className="mx-4 md:mx-0 w-[calc(100%-2rem)] md:w-full flex items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-left text-xs font-bold text-amber-800 dark:text-amber-200"
-          >
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />
-              <span>
-                {tr(
-                  `এই অপারেটরে আরও ${hiddenAgentOfferCount}টি এক্সক্লুসিভ এজেন্ট অফার ও পাইকারি রেট আছে`,
-                  `${hiddenAgentOfferCount} more exclusive Agent offers & wholesale rates available`
-                )}
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0" />
-          </button>
-        )}
-
         {filteredOffers.length > 0 ? (
           <div className="divide-y divide-[var(--line)] bg-[var(--card)] md:rounded-2xl md:border md:border-[var(--line)] overflow-hidden">
             {filteredOffers.map((o) => {
@@ -392,7 +347,7 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
             defaultCategory="offer"
             showCategoryTabs={false}
             title={tr('ইউজার স্পেশাল অফার গিগ', 'User Special Offer Gigs')}
-            subtitle={tr('নিজের ড্রাইভ অফার গিগ যোগ করে ইনকাম করুন', 'Publish your own offer gig to earn')}
+            subtitle={tr('নিজের স্পেশাল অফার গিগ যোগ করে ইনকাম করুন', 'Publish your own offer gig to earn')}
           />
         </div>
       </div>

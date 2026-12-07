@@ -29,7 +29,12 @@ import type { RecipientLookup } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox } from './BrandMedia';
-import { GigShowcaseStrip } from './GigsMarketView';
+import {
+  GigShowcaseStrip,
+  GigsMarketView,
+  ServiceGigModeBar,
+  useInitialServiceMode,
+} from './GigsMarketView';
 
 function QuickAmountField({
   label,
@@ -75,33 +80,45 @@ function QuickAmountField({
 }
 
 export function RechargeView() {
-  const { me, ops, camps, C, tr, prefillNumber, setPrefillNumber, toast, navigate, setSuccessModal } =
-    useTelecom();
-  const activeOps = useMemo(() => ops.filter((o) => o.active !== false), [ops]);
-  const [selectedOpId, setSelectedOpId] = useState<string>('');
+  const {
+    me,
+    camps,
+    userGigs,
+    C,
+    tr,
+    prefillNumber,
+    setPrefillNumber,
+    prefillAmount,
+    setPrefillAmount,
+    toast,
+    navigate,
+    setSuccessModal,
+  } = useTelecom();
+  const initialMode = useInitialServiceMode();
+  const [mode, setMode] = useState<'gigs' | 'site'>(initialMode);
   const [number, setNumber] = useState(() => prefillNumber);
   const [simType, setSimType] = useState<'Prepaid' | 'Postpaid'>('Prepaid');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(() => prefillAmount);
   const [busy, setBusy] = useState(false);
 
   const totalBalance = (Number(me?.balance) || 0) + (Number(me?.bonus) || 0);
+  const rechargeGigCount = useMemo(
+    () => userGigs.filter((g) => g.active !== false && g.category === 'recharge').length,
+    [userGigs]
+  );
 
   useEffect(() => {
     return () => {
       setPrefillNumber('');
+      setPrefillAmount('');
     };
-  }, [setPrefillNumber]);
+  }, [setPrefillNumber, setPrefillAmount]);
 
-  const effectiveOpId = selectedOpId || activeOps[0]?.id || '';
-  const selectedOp = activeOps.find((o) => o.id === effectiveOpId);
   const minRecharge = Number(C('minRecharge'));
   const numAmount = Number(amount) || 0;
   const cashback = useMemo(
-    () =>
-      numAmount > 0
-        ? bestCampaign(camps, 'recharge', numAmount, { operatorId: effectiveOpId })
-        : null,
-    [camps, numAmount, effectiveOpId]
+    () => (numAmount > 0 ? bestCampaign(camps, 'recharge', numAmount) : null),
+    [camps, numAmount]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,9 +153,9 @@ export function RechargeView() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          operatorId: selectedOp?.id || effectiveOpId,
-          operatorName: selectedOp?.name || 'Mobile',
-          operatorShort: selectedOp?.short || selectedOp?.name || 'Mobile',
+          operatorId: 'mobile',
+          operatorName: 'Mobile',
+          operatorShort: 'Mobile',
           number: cleanNum,
           simType,
           amount: Math.floor(numAmount),
@@ -158,6 +175,7 @@ export function RechargeView() {
       }
 
       setPrefillNumber('');
+      setPrefillAmount('');
       navigate('#/');
       setSuccessModal({
         title:
@@ -230,41 +248,27 @@ export function RechargeView() {
           </button>
         </div>
 
-        {/* User Service Gig System right at the top */}
-        <GigShowcaseStrip
-          defaultCategory="recharge"
-          showCategoryTabs={false}
-          title={tr('মোবাইল রিচার্জ গিগ সিস্টেম', 'Mobile Recharge Gig System')}
-          subtitle={tr('নিজের রিচার্জ গিগ যোগ করে আয় করুন অথবা সেলার থেকে অর্ডার করুন', 'Create your recharge gig to earn or order directly from sellers')}
+        <ServiceGigModeBar
+          mode={mode}
+          onChangeMode={setMode}
+          gigCount={rechargeGigCount}
+          gigLabel={tr('রিচার্জ গিগ (আগে)', 'Recharge Gigs (First)')}
+          siteLabel={tr('সাইট রিচার্জ', 'Site Recharge')}
         />
+
+        {mode === 'gigs' && (
+          <GigShowcaseStrip
+            defaultCategory="recharge"
+            showCategoryTabs={false}
+            maxItems={24}
+            title={tr('মোবাইল রিচার্জ গিগ সিস্টেম', 'Mobile Recharge Gig System')}
+            subtitle={tr('নিজের রিচার্জ গিগ যোগ করে আয় করুন অথবা সেলার থেকে অর্ডার করুন', 'Create your recharge gig to earn or order directly from sellers')}
+          />
+        )}
       </div>
 
+      {mode === 'site' && (
       <form onSubmit={handleSubmit} className="max-w-lg mx-auto p-4 md:p-6 space-y-4">
-
-        {activeOps.length > 0 && (
-          <div>
-            <label className="block text-xs font-semibold text-[var(--muted)] mb-2">
-              {tr('অপারেটর', 'Operator')}
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {activeOps.map((op) => (
-                <button
-                  key={op.id}
-                  type="button"
-                  onClick={() => setSelectedOpId(op.id)}
-                  className={`font-num min-h-[38px] rounded-xl border px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                    op.id === effectiveOpId
-                      ? 'border-[var(--p)] text-[var(--p)] bg-[color-mix(in_srgb,var(--p)_10%,var(--card))]'
-                      : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
-                  }`}
-                >
-                  {op.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div>
           <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
             {tr('মোবাইল নম্বর (দেশ কোডসহ বা স্থানীয়)', 'Mobile Number (Local or International)')}
@@ -319,6 +323,7 @@ export function RechargeView() {
           {busy ? tr('রিচার্জ পাঠানো হচ্ছে...', 'Sending Recharge...') : tr('রিচার্জ করুন', 'Recharge Now')}
         </button>
       </form>
+      )}
     </div>
   );
 }
@@ -330,6 +335,8 @@ export function SendMoneyView({ kind }: { kind: 'send' | 'cash' }) {
     tr,
     prefillNumber,
     setPrefillNumber,
+    prefillAmount,
+    setPrefillAmount,
     lookupUserByPhone,
     transferToUser,
     toast,
@@ -339,8 +346,8 @@ export function SendMoneyView({ kind }: { kind: 'send' | 'cash' }) {
   const isCash = kind === 'cash';
   const minAmount = Number(C(isCash ? 'minCash' : 'minSend'));
 
-  const [number, setNumber] = useState(() => (isCash ? '' : prefillNumber));
-  const [amount, setAmount] = useState('');
+  const [number, setNumber] = useState(() => prefillNumber);
+  const [amount, setAmount] = useState(() => prefillAmount);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [lookupState, setLookupState] = useState<{
@@ -351,8 +358,9 @@ export function SendMoneyView({ kind }: { kind: 'send' | 'cash' }) {
   useEffect(() => {
     return () => {
       setPrefillNumber('');
+      setPrefillAmount('');
     };
-  }, [setPrefillNumber]);
+  }, [setPrefillNumber, setPrefillAmount]);
 
   const normalizedNum = normalizePhoneId(number);
   const isValidPhone = isValidGlobalPhone(number);
@@ -418,6 +426,7 @@ export function SendMoneyView({ kind }: { kind: 'send' | 'cash' }) {
 
     if (res) {
       setPrefillNumber('');
+      setPrefillAmount('');
       navigate('#/');
       setSuccessModal({
         title: isCash ? tr('ক্যাশ আউট সফল!', 'Cash Out Successful!') : tr('সেন্ড মানি সফল!', 'Send Money Successful!'),
@@ -878,7 +887,9 @@ export function DepositView() {
 }
 
 export function ServiceView({ serviceKey }: { serviceKey: 'bill' | 'game' | 'gift' }) {
-  const { lang, tr, placeOrder, toast, navigate, setSuccessModal } = useTelecom();
+  const { userGigs, lang, tr, placeOrder, toast, navigate, setSuccessModal } = useTelecom();
+  const initialMode = useInitialServiceMode();
+  const [mode, setMode] = useState<'gigs' | 'site'>(initialMode);
   const sv = getSvcConfig(serviceKey, lang);
 
   const [subType, setSubType] = useState<string>(sv.types[0]);
@@ -886,6 +897,15 @@ export function ServiceView({ serviceKey }: { serviceKey: 'bill' | 'game' | 'gif
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const giftGigCount = useMemo(
+    () => userGigs.filter((g) => g.active !== false && g.category === 'gift').length,
+    [userGigs]
+  );
+
+  if (serviceKey === 'game') {
+    return <GigsMarketView initialCategory="game" lockedCategory="game" />;
+  }
 
   const effectiveSubType = (sv.types as readonly string[]).includes(subType)
     ? subType
@@ -930,6 +950,29 @@ export function ServiceView({ serviceKey }: { serviceKey: 'bill' | 'game' | 'gif
     <div className="pb-10">
       <InnerTopBar title={sv.t} />
 
+      {serviceKey === 'gift' && (
+        <div className="max-w-lg mx-auto px-4 md:px-6 pt-4 space-y-4">
+          <ServiceGigModeBar
+            mode={mode}
+            onChangeMode={setMode}
+            gigCount={giftGigCount}
+            gigLabel={tr('গিফট কার্ড গিগ (আগে)', 'Gift Card Gigs (First)')}
+            siteLabel={tr('সাইট গিফট কার্ড', 'Site Gift Card')}
+          />
+
+          {mode === 'gigs' && (
+            <GigShowcaseStrip
+              defaultCategory="gift"
+              showCategoryTabs={false}
+              maxItems={24}
+              title={tr('ইউজার গিফট কার্ড গিগসমূহ', 'User Gift Card Gigs')}
+              subtitle={tr('ইউজারদের দেওয়া গিফট কার্ড গিগ বা নিজের গিগ যোগ করে আয় করুন', 'Buy from sellers or publish your Gift Card gig')}
+            />
+          )}
+        </div>
+      )}
+
+      {(serviceKey !== 'gift' || mode === 'site') && (
       <form onSubmit={handleSubmit} className="max-w-lg mx-auto p-4 md:p-6 space-y-4">
         <div>
           <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
@@ -990,24 +1033,6 @@ export function ServiceView({ serviceKey }: { serviceKey: 'bill' | 'game' | 'gif
           {busy ? tr('অপেক্ষা করুন...', 'Submitting...') : tr('রিকোয়েস্ট পাঠান', 'Submit Request')}
         </button>
       </form>
-
-      {(serviceKey === 'game' || serviceKey === 'gift') && (
-        <div className="max-w-lg mx-auto px-4 md:px-6 mt-2">
-          <GigShowcaseStrip
-            defaultCategory={serviceKey}
-            showCategoryTabs={false}
-            title={
-              serviceKey === 'game'
-                ? tr('ইউজার গেম টপ-আপ গিগসমূহ', 'User Game Top-Up Gigs')
-                : tr('ইউজার গিফট কার্ড গিগসমূহ', 'User Gift Card Gigs')
-            }
-            subtitle={
-              serviceKey === 'game'
-                ? tr('প্লেয়ারদের দেওয়া গেম টপ-আপ গিগ বা নিজের গিগ যোগ করে আয় করুন', 'Buy from sellers or publish your Game Top-Up gig')
-                : tr('ইউজারদের দেওয়া গিফট কার্ড গিগ বা নিজের গিগ যোগ করে আয় করুন', 'Buy from sellers or publish your Gift Card gig')
-            }
-          />
-        </div>
       )}
     </div>
   );

@@ -1,29 +1,82 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  Banknote,
   Camera,
   CameraOff,
   CheckCircle2,
   Copy,
   Download,
+  Flashlight,
+  FlashlightOff,
   ImageUp,
+  Loader2,
   QrCode,
   RefreshCw,
   ScanLine,
+  Share2,
+  ShieldCheck,
   Smartphone,
+  SwitchCamera,
   UserCheck,
   X,
 } from 'lucide-react';
-import { isValidGlobalPhone, normalizePhoneId } from '@/lib/constants';
+import {
+  formatTk,
+  getAdaptiveAmtClass,
+  isAgentUser,
+  isValidGlobalPhone,
+  normalizePhoneId,
+} from '@/lib/constants';
 import type { RecipientLookup } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 
+interface TorchTrackCapabilities extends MediaTrackCapabilities {
+  torch?: boolean;
+}
+
+interface TorchConstraintSet extends MediaTrackConstraintSet {
+  torch?: boolean;
+}
+
+const emptySubscribe = () => () => {};
+function useIsClient() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
 export function QrCodeCanvas({
   value,
-  size = 160,
+  size = 180,
   color = '#1d1f2b',
   className = '',
 }: {
@@ -50,7 +103,7 @@ export function QrCodeCanvas({
           {
             width: size * 2,
             margin: 2,
-            errorCorrectionLevel: 'M',
+            errorCorrectionLevel: 'H',
             color: {
               dark: safeDark,
               light: '#ffffff',
@@ -85,6 +138,8 @@ interface ParsedQrData {
   phone: string;
   appName?: string;
   refCode?: string;
+  amount?: number;
+  note?: string;
 }
 
 function parseScannedQrPayload(rawText: string): ParsedQrData {
@@ -92,6 +147,8 @@ function parseScannedQrPayload(rawText: string): ParsedQrData {
   let phone = '';
   let appName = '';
   let refCode = '';
+  let amount: number | undefined;
+  let note = '';
 
   if (/^(?:nottpay|mytelecom):\/\//i.test(trimmed) || /^https?:\/\//i.test(trimmed)) {
     try {
@@ -102,6 +159,11 @@ function parseScannedQrPayload(rawText: string): ParsedQrData {
       }
       appName = parsed.searchParams.get('app') || '';
       refCode = parsed.searchParams.get('ref') || '';
+      note = parsed.searchParams.get('note') || '';
+      const qAmt = Number(parsed.searchParams.get('amount') || 0);
+      if (Number.isFinite(qAmt) && qAmt > 0) {
+        amount = Math.floor(qAmt);
+      }
     } catch {
       // fall through to regex match
     }
@@ -119,11 +181,22 @@ function parseScannedQrPayload(rawText: string): ParsedQrData {
     phone,
     appName: appName || undefined,
     refCode: refCode || undefined,
+    amount,
+    note: note || undefined,
   };
 }
 
 function QrScannerPanel({ onClose }: { onClose: () => void }) {
-  const { tr, setPrefillNumber, navigate, copyText, toast, lookupUserByPhone } = useTelecom();
+  const {
+    uid,
+    tr,
+    setPrefillNumber,
+    setPrefillAmount,
+    navigate,
+    copyText,
+    toast,
+    lookupUserByPhone,
+  } = useTelecom();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -136,18 +209,30 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
       typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
   );
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+
   const [scanned, setScanned] = useState<ParsedQrData | null>(null);
   const [scannedLookup, setScannedLookup] = useState<{
     phone: string;
     found: RecipientLookup | null;
   } | null>(null);
+
   const [manualNumber, setManualNumber] = useState('');
+  const [manualLookup, setManualLookup] = useState<{
+    phone: string;
+    found: RecipientLookup | null;
+  } | null>(null);
   const [scanSession, setScanSession] = useState(0);
 
   const scannedPhone = scanned?.phone || '';
+  const isResolvingScanned = Boolean(scannedPhone && scannedLookup?.phone !== scannedPhone);
+
   useEffect(() => {
     if (!scannedPhone) return;
     let cancelled = false;
@@ -164,6 +249,31 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
   const scannedUser =
     scannedPhone && scannedLookup?.phone === scannedPhone ? scannedLookup.found : null;
 
+  const cleanManualPhone = isValidGlobalPhone(manualNumber)
+    ? normalizePhoneId(manualNumber)
+    : '';
+  useEffect(() => {
+    if (!cleanManualPhone) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      lookupUserByPhone(cleanManualPhone).then((found) => {
+        if (!cancelled) {
+          setManualLookup({ phone: cleanManualPhone, found });
+        }
+      });
+    }, 240);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [cleanManualPhone, lookupUserByPhone]);
+
+  const manualUser =
+    cleanManualPhone && manualLookup?.phone === cleanManualPhone ? manualLookup.found : null;
+  const isResolvingManual = Boolean(
+    cleanManualPhone && manualLookup?.phone !== cleanManualPhone
+  );
+
   const stopCamera = () => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -178,6 +288,8 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
     }
     setCameraActive(false);
     setCameraBusy(false);
+    setTorchSupported(false);
+    setTorchOn(false);
   };
 
   useEffect(() => {
@@ -191,10 +303,12 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
         if (!cancelled) {
           setCameraBusy(true);
           setCameraError('');
+          setTorchOn(false);
+          setTorchSupported(false);
         }
         return Promise.all([
           navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
+            video: { facingMode: { ideal: facingMode } },
             audio: false,
           }),
           import('jsqr'),
@@ -206,6 +320,17 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
           return;
         }
         streamRef.current = stream;
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+          try {
+            const caps = videoTrack.getCapabilities() as TorchTrackCapabilities;
+            setTorchSupported(Boolean(caps?.torch));
+          } catch {
+            setTorchSupported(false);
+          }
+        }
+
         const jsQR = jsQrModule.default;
         const video = videoRef.current;
         if (!video) {
@@ -222,7 +347,7 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
 
             const scanLoop = (ts: number) => {
               if (cancelled) return;
-              if (ts - lastScanAt >= 160 && video.readyState >= video.HAVE_ENOUGH_DATA) {
+              if (ts - lastScanAt >= 140 && video.readyState >= video.HAVE_ENOUGH_DATA) {
                 lastScanAt = ts;
                 const w = video.videoWidth;
                 const h = video.videoHeight;
@@ -236,7 +361,7 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
                     ctx.drawImage(video, 0, 0, w, h);
                     const imgData = ctx.getImageData(0, 0, w, h);
                     const code = jsQR(imgData.data, w, h, {
-                      inversionAttempts: 'dontInvert',
+                      inversionAttempts: 'attemptBoth',
                     });
                     if (code?.data) {
                       const parsed = parseScannedQrPayload(code.data);
@@ -279,13 +404,28 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
         streamRef.current = null;
       }
     };
-  }, [cameraSupported, scanned, scanSession, toast, tr]);
+  }, [cameraSupported, scanned, scanSession, facingMode, toast, tr]);
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !torchSupported) return;
+    const nextTorch = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: nextTorch } as TorchConstraintSet],
+      });
+      setTorchOn(nextTorch);
+    } catch {
+      toast(tr('ফ্ল্যাশলাইট চালু করা যায়নি', 'Flashlight unavailable on this device'), 'err');
+    }
+  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
+    setGalleryBusy(true);
     const objectUrl = URL.createObjectURL(file);
     try {
       const [jsQrModule, img] = await Promise.all([
@@ -325,11 +465,16 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
     } catch {
       toast(tr('QR ছবি স্ক্যান করা যায়নি', 'Could not scan QR image'), 'err');
     } finally {
+      setGalleryBusy(false);
       URL.revokeObjectURL(objectUrl);
     }
   };
 
-  const goWithNumber = (phone: string, target: '#/send' | '#/recharge') => {
+  const goWithNumber = (
+    phone: string,
+    target: '#/send' | '#/recharge' | '#/cashout',
+    amount?: number
+  ) => {
     const clean = normalizePhoneId(phone);
     if (!isValidGlobalPhone(phone)) {
       toast(
@@ -340,6 +485,7 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
     }
     stopCamera();
     setPrefillNumber(clean);
+    setPrefillAmount(amount && amount > 0 ? String(amount) : '');
     onClose();
     navigate(target);
   };
@@ -361,56 +507,126 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
         );
 
   if (scanned) {
+    const requestedAmtStr = scanned.amount ? formatTk(scanned.amount) : '';
+    const isSelf = Boolean(scannedUser && scannedUser.id === uid);
+
     return (
-      <div className="space-y-4">
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
-          <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="space-y-4"
+      >
+        <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/12 to-emerald-500/5 p-4 text-center">
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 shadow-xs">
             <CheckCircle2 className="h-6 w-6" />
           </div>
-          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             {tr('QR কোড শনাক্ত হয়েছে', 'QR Code Detected')}
           </div>
+
           {scanned.phone ? (
-            <>
-              {scannedUser && (
-                <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>{scannedUser.name}</span>
+            <div className="mt-2.5 space-y-1.5">
+              {isResolvingScanned ? (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)]/80 border border-[var(--line)] px-3 py-1 text-[11px] font-semibold text-[var(--muted)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--p)]" />
+                  <span>{tr('অ্যাকাউন্ট যাচাই হচ্ছে...', 'Verifying account...')}</span>
+                </div>
+              ) : scannedUser ? (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate max-w-[220px]">{scannedUser.name}</span>
+                  {isSelf && (
+                    <span className="text-[10px] opacity-80">
+                      ({tr('আপনি', 'You')})
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)]/90 border border-[var(--line)] px-3 py-1 text-[11px] font-semibold text-[var(--muted)]">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span>{tr('সরাসরি মোবাইল নম্বর', 'Direct Phone Number')}</span>
                 </div>
               )}
-              <div className="font-num mt-1 text-xl font-extrabold text-[var(--text)]">
+
+              <div className="font-num text-xl font-extrabold text-[var(--text)] [overflow-wrap:anywhere]">
                 {scanned.phone}
               </div>
-              {scanned.appName && (
-                <div className="mt-0.5 text-xs text-[var(--muted)]">{scanned.appName}</div>
+
+              {scanned.amount && scanned.amount > 0 && (
+                <div className="mx-auto inline-flex flex-col items-center rounded-2xl border border-[var(--p)]/30 bg-[var(--card)] px-4 py-2 shadow-xs">
+                  <span className="text-[10px] font-semibold text-[var(--muted)]">
+                    {tr('অনুরোধকৃত পরিমাণ', 'Requested Amount')}
+                  </span>
+                  <span
+                    className={`font-num ${getAdaptiveAmtClass(
+                      requestedAmtStr,
+                      'card'
+                    )} font-extrabold text-[var(--p)]`}
+                  >
+                    {requestedAmtStr}
+                  </span>
+                </div>
               )}
-            </>
+
+              {(scanned.appName || scanned.refCode) && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5 text-[11px] text-[var(--muted)]">
+                  {scanned.appName && <span>{scanned.appName}</span>}
+                  {scanned.appName && scanned.refCode && <span>·</span>}
+                  {scanned.refCode && (
+                    <span className="font-num">
+                      {tr('রেফার:', 'Ref:')} {scanned.refCode}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="mt-1.5 break-all rounded-xl bg-[var(--card)] p-2.5 text-xs text-[var(--text)] border border-[var(--line)]">
+            <div className="mt-2.5 break-all rounded-2xl bg-[var(--card)] p-3 text-xs text-[var(--text)] border border-[var(--line)] text-left font-num">
               {scanned.raw}
             </div>
           )}
         </div>
 
         {scanned.phone ? (
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => goWithNumber(scanned.phone, '#/send')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold text-white shadow-sm"
-              style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-            >
-              <ArrowLeftRight className="h-4 w-4" />
-              <span>{tr('সেন্ড মানি', 'Send Money')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => goWithNumber(scanned.phone, '#/recharge')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--p)] bg-[var(--card)] text-xs font-bold text-[var(--p)]"
-            >
-              <Smartphone className="h-4 w-4" />
-              <span>{tr('রিচার্জ করুন', 'Recharge')}</span>
-            </button>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => goWithNumber(scanned.phone, '#/send', scanned.amount)}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
+                style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+              >
+                <ArrowLeftRight className="h-4 w-4 shrink-0" />
+                <span>{tr('সেন্ড মানি', 'Send Money')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => goWithNumber(scanned.phone, '#/recharge', scanned.amount)}
+                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--p)] bg-[var(--card)] text-xs font-bold text-[var(--p)] transition-colors hover:bg-[color-mix(in_srgb,var(--p)_8%,var(--card))]"
+              >
+                <Smartphone className="h-4 w-4 shrink-0" />
+                <span>{tr('রিচার্জ করুন', 'Recharge')}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => goWithNumber(scanned.phone, '#/cashout', scanned.amount)}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] text-xs font-bold text-[var(--text)] hover:border-[var(--p)] transition-colors"
+              >
+                <Banknote className="h-4 w-4 shrink-0 text-[var(--p)]" />
+                <span>{tr('ক্যাশ আউট', 'Cash Out')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => copyText(scanned.phone)}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] text-xs font-bold text-[var(--text)] hover:border-[var(--p)] transition-colors"
+              >
+                <Copy className="h-4 w-4 shrink-0" />
+                <span>{tr('নম্বর কপি', 'Copy Number')}</span>
+              </button>
+            </div>
           </div>
         ) : (
           <button
@@ -427,21 +643,22 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={() => {
             setScanned(null);
+            setScannedLookup(null);
             setScanSession((s) => s + 1);
           }}
-          className="inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--text)]"
+          className="inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--card)] text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)]"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>{tr('আবার স্ক্যান করুন', 'Scan Again')}</span>
         </button>
-      </div>
+      </motion.div>
     );
   }
 
   return (
     <div className="space-y-3.5">
       {/* Camera Viewfinder */}
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-slate-950 aspect-[4/3] flex items-center justify-center">
+      <div className="relative overflow-hidden rounded-3xl border border-[var(--line)] bg-slate-950 aspect-[4/3] max-h-[248px] w-full flex items-center justify-center shadow-inner">
         <video
           ref={videoRef}
           playsInline
@@ -450,14 +667,55 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
         />
 
         {cameraActive && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative h-44 w-44 rounded-2xl border border-white/30">
-              <span className="absolute -top-0.5 -left-0.5 h-6 w-6 rounded-tl-xl border-t-4 border-l-4 border-[var(--p)]" />
-              <span className="absolute -top-0.5 -right-0.5 h-6 w-6 rounded-tr-xl border-t-4 border-r-4 border-[var(--p)]" />
-              <span className="absolute -bottom-0.5 -left-0.5 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-[var(--p)]" />
-              <span className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-[var(--p)]" />
+          <>
+            {/* Top Camera Overlay Controls */}
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+              {torchSupported && (
+                <button
+                  type="button"
+                  onClick={toggleTorch}
+                  aria-label={tr('ফ্ল্যাশলাইট', 'Toggle Flashlight')}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
+                    torchOn
+                      ? 'bg-amber-400 text-slate-950 shadow-md'
+                      : 'bg-black/45 text-white hover:bg-black/65'
+                  }`}
+                >
+                  {torchOn ? (
+                    <Flashlight className="h-4 w-4" />
+                  ) : (
+                    <FlashlightOff className="h-4 w-4" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
+                aria-label={tr('ক্যামেরা পরিবর্তন করুন', 'Switch Camera')}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65 transition-colors"
+              >
+                <SwitchCamera className="h-4 w-4" />
+              </button>
             </div>
-          </div>
+
+            {/* Scanning Reticle + Laser Line */}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <div className="relative h-40 w-40 rounded-2xl border border-white/25 overflow-hidden bg-white/[0.03]">
+                <motion.div
+                  animate={{ y: [8, 144, 8] }}
+                  transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute inset-x-2 h-0.5 rounded-full bg-[var(--p)] shadow-[0_0_12px_2px_var(--p)]"
+                />
+                <span className="absolute top-0 left-0 h-6 w-6 rounded-tl-xl border-t-4 border-l-4 border-[var(--p)]" />
+                <span className="absolute top-0 right-0 h-6 w-6 rounded-tr-xl border-t-4 border-r-4 border-[var(--p)]" />
+                <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-[var(--p)]" />
+                <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-[var(--p)]" />
+              </div>
+              <div className="mt-2.5 rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium text-white/90 backdrop-blur-xs">
+                {tr('ফ্রেমের ভেতর QR কোড ধরুন', 'Align QR code inside the frame')}
+              </div>
+            </div>
+          </>
         )}
 
         {!cameraActive && (
@@ -465,17 +723,19 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
             {cameraBusy ? (
               <>
                 <Camera className="h-8 w-8 animate-pulse text-[var(--p)] mb-2" />
-                <p className="text-xs font-medium">{tr('ক্যামেরা চালু হচ্ছে...', 'Starting camera...')}</p>
+                <p className="text-xs font-medium">
+                  {tr('ক্যামেরা চালু হচ্ছে...', 'Starting camera...')}
+                </p>
               </>
             ) : (
               <>
                 <CameraOff className="h-8 w-8 text-white/60 mb-2" />
-                <p className="text-xs leading-relaxed max-w-[240px]">{cameraErrMsg}</p>
+                <p className="text-xs leading-relaxed max-w-[250px]">{cameraErrMsg}</p>
                 {cameraSupported && (
                   <button
                     type="button"
                     onClick={() => setScanSession((s) => s + 1)}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>{tr('পুনরায় চেষ্টা করুন', 'Retry Camera')}</span>
@@ -497,31 +757,56 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
       />
       <button
         type="button"
+        disabled={galleryBusy}
         onClick={() => fileInputRef.current?.click()}
-        className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_7%,var(--card))] px-4 text-xs font-bold text-[var(--p)] transition-colors hover:bg-[color-mix(in_srgb,var(--p)_12%,var(--card))]"
+        className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_7%,var(--card))] px-4 text-xs font-bold text-[var(--p)] transition-colors hover:bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] disabled:opacity-60"
       >
-        <ImageUp className="h-4 w-4" />
-        <span>{tr('গ্যালারি থেকে QR ছবি স্ক্যান করুন', 'Scan QR Image from Gallery')}</span>
+        {galleryBusy ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <ImageUp className="h-4 w-4" />
+        )}
+        <span>
+          {galleryBusy
+            ? tr('QR ছবি স্ক্যান হচ্ছে...', 'Scanning QR image...')
+            : tr('গ্যালারি থেকে QR ছবি স্ক্যান করুন', 'Scan QR Image from Gallery')}
+        </span>
       </button>
 
       {/* Quick Number Input Fallback */}
-      <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3 space-y-2">
-        <div className="text-[11px] font-semibold text-[var(--muted)]">
-          {tr('অথবা নম্বর দিয়ে দ্রুত লেনদেন করুন', 'Or enter phone / account number directly')}
+      <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[var(--muted)]">
+            {tr('অথবা নম্বর দিয়ে দ্রুত লেনদেন করুন', 'Or enter phone / account number directly')}
+          </span>
+          {cleanManualPhone && (
+            <span className="text-[10px] font-semibold">
+              {isResolvingManual ? (
+                <span className="text-[var(--muted)]">{tr('যাচাই হচ্ছে...', 'Checking...')}</span>
+              ) : manualUser ? (
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <UserCheck className="h-3 w-3" />
+                  <span className="truncate max-w-[120px]">{manualUser.name}</span>
+                </span>
+              ) : null}
+            </span>
+          )}
         </div>
-        <div className="flex gap-2">
-          <input
-            type="tel"
-            maxLength={18}
-            value={manualNumber}
-            onChange={(e) => setManualNumber(e.target.value)}
-            placeholder="+1... / 01XXXXXXXXX"
-            className="font-num flex-1 min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 text-xs outline-none focus:border-[var(--p)]"
-          />
+
+        <input
+          type="tel"
+          maxLength={18}
+          value={manualNumber}
+          onChange={(e) => setManualNumber(e.target.value)}
+          placeholder="+880... / 01XXXXXXXXX"
+          className="font-num w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3.5 text-xs sm:text-sm outline-none focus:border-[var(--p)]"
+        />
+
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => goWithNumber(manualNumber, '#/send')}
-            className="min-h-[40px] rounded-xl px-3 text-xs font-bold text-white whitespace-nowrap"
+            className="min-h-[38px] rounded-xl px-2 text-xs font-bold text-white whitespace-nowrap shadow-xs"
             style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
           >
             {tr('সেন্ড মানি', 'Send')}
@@ -529,9 +814,16 @@ function QrScannerPanel({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={() => goWithNumber(manualNumber, '#/recharge')}
-            className="min-h-[40px] rounded-xl border border-[var(--p)] bg-[var(--card)] px-3 text-xs font-bold text-[var(--p)] whitespace-nowrap"
+            className="min-h-[38px] rounded-xl border border-[var(--p)] bg-[var(--card)] px-2 text-xs font-bold text-[var(--p)] whitespace-nowrap"
           >
             {tr('রিচার্জ', 'Top-Up')}
+          </button>
+          <button
+            type="button"
+            onClick={() => goWithNumber(manualNumber, '#/cashout')}
+            className="min-h-[38px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-2 text-xs font-bold text-[var(--text)] whitespace-nowrap hover:border-[var(--p)]"
+          >
+            {tr('ক্যাশ আউট', 'Cash Out')}
           </button>
         </div>
       </div>
@@ -547,41 +839,176 @@ export function QrTransactionModal({
   onClose: () => void;
 }) {
   const { me, C, tr, copyText, toast } = useTelecom();
+  const isClient = useIsClient();
   const [tab, setTab] = useState<'scanner' | 'myqr'>('scanner');
+  const [requestAmount, setRequestAmount] = useState('');
+  const [savingPng, setSavingPng] = useState(false);
+
+  const isAgent = isAgentUser(me);
+  const siteName = C('siteName') || 'Digital Wallet';
+  const primary = C('primaryColor') || '#4f46e5';
+
+  const parsedRequestAmt = useMemo(() => {
+    const cleaned = Number(requestAmount);
+    if (!Number.isFinite(cleaned) || cleaned <= 0) return 0;
+    return Math.min(100000, Math.floor(cleaned));
+  }, [requestAmount]);
 
   const qrPayload = useMemo(() => {
     const phone = me?.phone || '01700000000';
     const ref = me?.refCode || '';
-    const site = C('siteName');
-    return `nottpay://pay?app=${encodeURIComponent(site)}&phone=${encodeURIComponent(
-      phone
-    )}&ref=${encodeURIComponent(ref)}`;
-  }, [me?.phone, me?.refCode, C]);
+    const params = new URLSearchParams({
+      app: siteName,
+      phone,
+      ref,
+    });
+    if (parsedRequestAmt > 0) {
+      params.set('amount', String(parsedRequestAmt));
+    }
+    return `nottpay://pay?${params.toString()}`;
+  }, [me?.phone, me?.refCode, siteName, parsedRequestAmt]);
 
-  const primary = C('primaryColor');
-
-  const handleDownload = async () => {
+  const handleDownloadCard = async () => {
+    setSavingPng(true);
     try {
       const QRCode = await import('qrcode');
       const safeDark = /^#[0-9a-fA-F]{6}$/.test(primary) ? primary : '#1d1f2b';
-      const url = await QRCode.toDataURL(qrPayload, {
-        width: 512,
+
+      const qrDataUrl = await QRCode.toDataURL(qrPayload, {
+        width: 420,
         margin: 2,
+        errorCorrectionLevel: 'H',
         color: { dark: safeDark, light: '#ffffff' },
       });
+
+      const qrImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('qr_image_failed'));
+        img.src = qrDataUrl;
+      });
+
+      const W = 640;
+      const H = 840;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no_ctx');
+
+      // Card outer background
+      ctx.fillStyle = '#f4f6fb';
+      ctx.fillRect(0, 0, W, H);
+
+      // White card body
+      ctx.fillStyle = '#ffffff';
+      drawRoundedRectPath(ctx, 28, 28, W - 56, H - 56, 36);
+      ctx.fill();
+
+      // Gradient Header
+      ctx.save();
+      drawRoundedRectPath(ctx, 28, 28, W - 56, 178, 36);
+      ctx.clip();
+      const grad = ctx.createLinearGradient(28, 28, W - 28, 206);
+      grad.addColorStop(0, safeDark);
+      grad.addColorStop(1, '#7c3aed');
+      ctx.fillStyle = grad;
+      ctx.fillRect(28, 28, W - 56, 178);
+      ctx.restore();
+
+      // Header text
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '600 18px sans-serif';
+      ctx.fillText('DIGITAL PAYMENT QR', W / 2, 76);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px sans-serif';
+      ctx.fillText(siteName, W / 2, 122);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '600 20px sans-serif';
+      ctx.fillText(me?.name || 'Wallet User', W / 2, 162);
+
+      // QR Frame
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#e5e7eb';
+      ctx.lineWidth = 3;
+      drawRoundedRectPath(ctx, (W - 390) / 2, 232, 390, 390, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.drawImage(qrImg, (W - 350) / 2, 252, 350, 350);
+
+      // Details below QR
+      ctx.fillStyle = '#111827';
+      ctx.font = '800 30px sans-serif';
+      ctx.fillText(me?.phone || '', W / 2, 672);
+
+      if (parsedRequestAmt > 0) {
+        ctx.fillStyle = safeDark;
+        ctx.font = '700 24px sans-serif';
+        ctx.fillText(`Amount: ${formatTk(parsedRequestAmt)}`, W / 2, 714);
+      } else {
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '600 20px sans-serif';
+        ctx.fillText(
+          me?.refCode ? `Ref Code: ${me.refCode}` : 'Scan to Pay Instantly',
+          W / 2,
+          714
+        );
+      }
+
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '500 16px sans-serif';
+      ctx.fillText('Scan with app QR scanner to Send Money or Pay', W / 2, 766);
+
+      const finalUrl = canvas.toDataURL('image/png');
       const link = document.createElement('a');
-      link.href = url;
-      link.download = `${C('siteName')}-QR-${me?.phone || 'wallet'}.png`;
+      link.href = finalUrl;
+      link.download = `${siteName.replace(/\s+/g, '-')}-QR-${me?.phone || 'wallet'}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      toast(tr('QR কোড ডাউনলোড হয়েছে', 'QR code downloaded'), 'ok');
+      toast(tr('QR কার্ড সেভ হয়েছে', 'QR card downloaded'), 'ok');
     } catch {
-      toast(tr('ডাউনলোড করা যায়নি', 'Download failed'), 'err');
+      toast(tr('ডাউনলোড করা যায়নি', 'Download failed'), 'err');
+    } finally {
+      setSavingPng(false);
     }
   };
 
-  return (
+  const handleShareQr = async () => {
+    const shareText = parsedRequestAmt > 0
+      ? tr(
+          `${siteName} — ${me?.name || ''} (${me?.phone || ''}) কে ${formatTk(parsedRequestAmt)} পাঠান। QR কোড / নম্বর ব্যবহার করুন।`,
+          `Pay ${formatTk(parsedRequestAmt)} to ${me?.name || ''} (${me?.phone || ''}) on ${siteName}.`
+        )
+      : tr(
+          `${siteName} — ${me?.name || ''} (${me?.phone || ''}) এর পেমেন্ট নম্বর। রেফার কোড: ${me?.refCode || ''}`,
+          `${siteName} payment details for ${me?.name || ''}: ${me?.phone || ''}`
+        );
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${siteName} QR`,
+          text: shareText,
+        });
+        return;
+      } catch {
+        // user dismissed or share unavailable -> fallback to copy
+      }
+    }
+    copyText(me?.phone || shareText);
+  };
+
+  if (!isClient) return null;
+
+  const userInitial = (me?.name || 'U').trim().charAt(0).toUpperCase();
+  const formattedReqAmt = parsedRequestAmt > 0 ? formatTk(parsedRequestAmt) : '';
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -589,7 +1016,7 @@ export function QrTransactionModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs"
         >
           <motion.div
             initial={{ y: 40, opacity: 0 }}
@@ -597,104 +1024,234 @@ export function QrTransactionModal({
             exit={{ y: 40, opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] p-5 max-h-[92vh] overflow-y-auto"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--line)] shadow-2xl max-h-[92vh] overflow-y-auto"
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
+            {/* Sticky Header */}
+            <div className="sticky top-0 z-10 bg-[var(--card)]/95 backdrop-blur-md px-5 pt-3 pb-3 border-b border-[var(--line)]/60">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" />
 
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)]">
-                  <QrCode className="h-4.5 w-4.5" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-[var(--text)]">
-                    {tr('QR কোড ও স্ক্যানার', 'QR Code & Scanner')}
-                  </h3>
-                  <p className="text-xs text-[var(--muted)]">
-                    {C('siteName')} {tr('ডিজিটাল লেনদেন', 'Digital Payments')}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={tr('বন্ধ করুন', 'Close')}
-                className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-[var(--bg)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 rounded-2xl bg-[var(--bg)] p-1 mb-4">
-              <button
-                type="button"
-                onClick={() => setTab('scanner')}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all ${
-                  tab === 'scanner'
-                    ? 'bg-[var(--card)] text-[var(--p)] shadow-xs'
-                    : 'text-[var(--muted)]'
-                }`}
-              >
-                <ScanLine className="h-4 w-4" />
-                <span>{tr('QR স্ক্যানার', 'QR Scanner')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('myqr')}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all ${
-                  tab === 'myqr'
-                    ? 'bg-[var(--card)] text-[var(--p)] shadow-xs'
-                    : 'text-[var(--muted)]'
-                }`}
-              >
-                <QrCode className="h-4 w-4" />
-                <span>{tr('আমার QR কোড', 'My QR Code')}</span>
-              </button>
-            </div>
-
-            {tab === 'scanner' ? (
-              <QrScannerPanel onClose={onClose} />
-            ) : (
-              <div className="flex flex-col items-center text-center">
-                <div className="relative rounded-3xl bg-white p-3.5 shadow-md ring-1 ring-black/10">
-                  <QrCodeCanvas value={qrPayload} size={188} color={primary} />
-                </div>
-
-                <div className="mt-3.5">
-                  <div className="font-bold text-base text-[var(--text)]">{me?.name}</div>
-                  <div className="font-num text-sm font-semibold text-[var(--p)] mt-0.5">
-                    {me?.phone}
-                  </div>
-                  <div className="text-xs text-[var(--muted)] mt-1">
-                    {tr('রেফার কোড:', 'Referral Code:')}{' '}
-                    <span className="font-num font-semibold">{me?.refCode}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--p)_14%,var(--card))] text-[var(--p)]">
+                    <QrCode className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-extrabold text-[var(--text)] truncate">
+                      {tr('QR কোড ও স্ক্যানার', 'QR Code & Scanner')}
+                    </h3>
+                    <p className="text-[11px] text-[var(--muted)] truncate">
+                      {siteName} · {tr('তাৎক্ষণিক ডিজিটাল পেমেন্ট', 'Instant Digital Payments')}
+                    </p>
                   </div>
                 </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2.5 w-full">
-                  <button
-                    type="button"
-                    onClick={() => me?.phone && copyText(me.phone)}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] text-xs font-bold text-[var(--text)]"
-                  >
-                    <Copy className="h-4 w-4" />
-                    <span>{tr('নম্বর কপি', 'Copy Number')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownload}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold text-white"
-                    style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>{tr('QR সেভ করুন', 'Save QR')}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={tr('বন্ধ করুন', 'Close')}
+                  className="h-9 w-9 shrink-0 flex items-center justify-center rounded-full bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-            )}
+
+              {/* Segmented Tabs */}
+              <div className="grid grid-cols-2 rounded-2xl bg-[var(--bg)] p-1 mt-3 border border-[var(--line)]/60">
+                <button
+                  type="button"
+                  onClick={() => setTab('scanner')}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all ${
+                    tab === 'scanner'
+                      ? 'bg-[var(--card)] text-[var(--p)] shadow-xs'
+                      : 'text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <ScanLine className="h-4 w-4" />
+                  <span>{tr('QR স্ক্যানার', 'QR Scanner')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('myqr')}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all ${
+                    tab === 'myqr'
+                      ? 'bg-[var(--card)] text-[var(--p)] shadow-xs'
+                      : 'text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <QrCode className="h-4 w-4" />
+                  <span>{tr('আমার QR কোড', 'My QR Code')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              {tab === 'scanner' ? (
+                <QrScannerPanel onClose={onClose} />
+              ) : (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="space-y-4"
+                >
+                  {/* Branded Digital Wallet Pay Card */}
+                  <div className="overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--bg)] shadow-sm">
+                    <div
+                      className="px-4 py-3.5 text-white flex items-center justify-between gap-3"
+                      style={{
+                        background:
+                          'linear-gradient(135deg, var(--primary-dark, var(--p)), var(--p), var(--p2))',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-sm font-extrabold text-white backdrop-blur-xs">
+                          {userInitial}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-sm truncate">
+                              {me?.name || tr('ওয়ালেট ইউজার', 'Wallet User')}
+                            </span>
+                            {isAgent && (
+                              <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-100 shrink-0">
+                                <ShieldCheck className="h-3 w-3" />
+                                {tr('এজেন্ট', 'Agent')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-num text-xs text-white/85 truncate">
+                            {me?.phone}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-xl bg-white/15 px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase">
+                        {siteName}
+                      </span>
+                    </div>
+
+                    <div className="p-5 flex flex-col items-center text-center bg-gradient-to-b from-white/40 to-transparent dark:from-white/[0.02]">
+                      <div className="relative rounded-3xl bg-white p-3.5 shadow-md ring-1 ring-black/8">
+                        <QrCodeCanvas value={qrPayload} size={190} color={primary} />
+                      </div>
+
+                      {parsedRequestAmt > 0 && (
+                        <div className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-[var(--p)]/25 bg-[var(--card)] px-3.5 py-1.5 shadow-xs">
+                          <span className="text-[11px] font-semibold text-[var(--muted)]">
+                            {tr('নির্ধারিত পরিমাণ:', 'Requested:')}
+                          </span>
+                          <span
+                            className={`font-num ${getAdaptiveAmtClass(
+                              formattedReqAmt,
+                              'pill'
+                            )} font-extrabold text-[var(--p)]`}
+                          >
+                            {formattedReqAmt}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="mt-3 text-xs text-[var(--muted)]">
+                        {tr('রেফার কোড:', 'Referral Code:')}{' '}
+                        <span className="font-num font-bold text-[var(--text)]">
+                          {me?.refCode || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Optional Set Amount for Payment Request */}
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-[var(--muted)]">
+                        {tr(
+                          'নির্দিষ্ট টাকা সেট করুন (ঐচ্ছিক ৳)',
+                          'Set Request Amount (Optional ৳)'
+                        )}
+                      </label>
+                      {requestAmount && (
+                        <button
+                          type="button"
+                          onClick={() => setRequestAmount('')}
+                          className="text-[11px] font-bold text-[var(--p)] hover:underline"
+                        >
+                          {tr('মুছুন', 'Clear')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={7}
+                        value={requestAmount}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/[^0-9]/g, '');
+                          const num = Number(digits || 0);
+                          setRequestAmount(
+                            digits ? String(Math.min(100000, num)) : ''
+                          );
+                        }}
+                        placeholder={tr('উদাহরণ: 500', 'e.g. 500')}
+                        className="font-num flex-1 min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--card)] px-3 text-xs sm:text-sm outline-none focus:border-[var(--p)]"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        {[100, 500, 1000].map((amt) => (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => setRequestAmount(String(amt))}
+                            className={`font-num min-h-[36px] rounded-xl border px-2.5 text-xs font-bold transition-colors ${
+                              parsedRequestAmt === amt
+                                ? 'border-[var(--p)] bg-[color-mix(in_srgb,var(--p)_12%,var(--card))] text-[var(--p)]'
+                                : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
+                            }`}
+                          >
+                            {amt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => me?.phone && copyText(me.phone)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-2 text-xs font-bold text-[var(--text)] hover:border-[var(--p)] transition-colors"
+                    >
+                      <Copy className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{tr('নম্বর কপি', 'Copy')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleShareQr}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--p)] bg-[var(--card)] px-2 text-xs font-bold text-[var(--p)] hover:bg-[color-mix(in_srgb,var(--p)_8%,var(--card))] transition-colors"
+                    >
+                      <Share2 className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{tr('শেয়ার', 'Share')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingPng}
+                      onClick={handleDownloadCard}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-2 text-xs font-bold text-white shadow-sm disabled:opacity-60"
+                      style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                    >
+                      {savingPng ? (
+                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      ) : (
+                        <Download className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="truncate">{tr('সেভ করুন', 'Save QR')}</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

@@ -174,7 +174,7 @@ export const GIG_CATEGORIES = [
     color: '#ec4899',
     defaultInputBn: 'অফার নেওয়ার নম্বর',
     defaultInputEn: 'Target Mobile Number',
-    brands: ['GP Drive Pack', 'Robi Combo', 'Banglalink Offer', 'Airtel Drive', 'Teletalk Pack'],
+    brands: ['GP Bundle', 'Robi Combo', 'Banglalink Offer', 'Airtel Offer', 'Teletalk Pack'],
   },
   {
     id: 'game' as const,
