@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ['motion'],
   experimental: {
     optimizePackageImports: ['lucide-react', 'motion'],
+    devtoolSegmentExplorer: false,
   },
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.

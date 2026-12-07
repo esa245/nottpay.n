@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   Banknote,
+  BriefcaseBusiness,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -93,12 +94,14 @@ export function StatementView() {
         cashout: 'cash',
         service: 'bulb',
         p2p_sell: 'swap',
+        gig_buy: 'zap',
       };
       const titleMap: Record<string, string> = {
         recharge: tr('মোবাইল রিচার্জ', 'Mobile Recharge'),
         sendmoney: tr('সেন্ড মানি', 'Send Money'),
         cashout: tr('ক্যাশ আউট', 'Cash Out'),
         p2p_sell: tr('P2P সেল', 'P2P Sell'),
+        gig_buy: tr('সার্ভিস গিগ অর্ডার', 'Service Gig Order'),
       };
       all.push({
         id: `ord-${o.id}`,
@@ -144,6 +147,8 @@ export function StatementView() {
         savings_deposit: tr('সেভিংসে জমা', 'Savings Deposit'),
         savings_profit: tr('মাসিক ১৫% সেভিংস লাভ', 'Monthly Savings Profit'),
         savings_withdraw: tr('সেভিংস উত্তোলন', 'Savings Withdrawal'),
+        gig_income: tr('সার্ভিস গিগ থেকে আয়', 'Service Gig Income'),
+        gig_refund: tr('সার্ভিস গিগ রিফান্ড', 'Service Gig Refund'),
       };
       all.push({
         id: `led-${l.id}`,
@@ -891,6 +896,7 @@ export function ProfileView() {
     formatCurr,
     handleProfileAvatarClick,
     setShareModalOpen,
+    pendingGigSellerOrdersCount,
   } = useTelecom();
 
   const isAgent = isAgentUser(me);
@@ -1109,6 +1115,36 @@ export function ProfileView() {
               <ChevronRight className="h-4 w-4 text-amber-500" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => navigate('#/gigs')}
+            className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[var(--bg)] transition-colors"
+          >
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{
+                backgroundColor: 'color-mix(in srgb, #8b5cf6 14%, var(--card))',
+                color: '#8b5cf6',
+              }}
+            >
+              <BriefcaseBusiness className="h-5 w-5" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">{tr('সার্ভিস গিগ ও ইনকাম', 'Service Gigs & Income')}</span>
+                {pendingGigSellerOrdersCount > 0 && (
+                  <span className="font-num rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    {pendingGigSellerOrdersCount}
+                  </span>
+                )}
+              </div>
+              <div className="font-num text-xs text-[var(--muted)] truncate">
+                {tr('মোট আয়:', 'Earned:')} {formatCurr(me?.gigEarnedTotal || 0)} · {tr('রিচার্জ, অফার, গেম ও গিফট গিগ', 'Recharge, Offers, Game & Gift Gigs')}
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
+          </button>
 
           <button
             type="button"

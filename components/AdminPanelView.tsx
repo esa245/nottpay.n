@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BadgeCheck,
+  BriefcaseBusiness,
   Check,
   CheckCircle2,
   Clock,
@@ -59,6 +60,7 @@ import {
   formatTk,
   getAdaptiveAmtClass,
   getFeatTitle,
+  getGigCategoryMeta,
   isAgentPending,
   isAgentUser,
   normalizeDepositMethods,
@@ -86,6 +88,7 @@ type AdminTab =
   | 'support'
   | 'agents'
   | 'users'
+  | 'gigs'
   | 'catalog'
   | 'promos'
   | 'settings';
@@ -105,6 +108,11 @@ export function AdminPanelView() {
     toast,
     navigate,
     seedStarterCatalog,
+    userGigs,
+    gigOrders,
+    updateUserGig,
+    deleteUserGig,
+    resolveGigOrder,
   } = useTelecom();
 
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -1252,6 +1260,7 @@ export function AdminPanelView() {
     { id: 'support', label: tr('সাপোর্ট এনালাইসিস', 'Support'), Icon: Headset, badge: pendingSupportCount },
     { id: 'agents', label: tr('এজেন্ট লিস্ট', 'Agents'), Icon: Store, badge: pendingAgentUsers.length },
     { id: 'users', label: tr('সাধারণ ইউজার', 'Users'), Icon: Users, badge: regularUsers.length },
+    { id: 'gigs', label: tr('সার্ভিস গিগ', 'Service Gigs'), Icon: BriefcaseBusiness, badge: userGigs.length },
     { id: 'catalog', label: tr('অপারেটর ও অফার', 'Operators & Offers'), Icon: Layers },
     { id: 'promos', label: tr('ব্যানার ও অফার', 'Banners & Promos'), Icon: ImageIcon },
     { id: 'settings', label: tr('সেটিংস', 'Settings'), Icon: Settings },
@@ -2369,6 +2378,113 @@ export function AdminPanelView() {
                   );
                 })}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* SERVICE GIGS MODERATION */}
+        {tab === 'gigs' && (
+          <div className="space-y-5">
+            <div className="rounded-3xl bg-[var(--card)] border border-[var(--line)] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-bold text-base">
+                  {tr(`ইউজার সার্ভিস গিগসমূহ (${userGigs.length})`, `User Service Gigs (${userGigs.length})`)}
+                </h2>
+              </div>
+              {userGigs.length > 0 ? (
+                <div className="divide-y divide-[var(--line)]">
+                  {userGigs.map((g) => {
+                    const meta = getGigCategoryMeta(g.category);
+                    return (
+                      <div key={g.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-sm text-[var(--text)] flex flex-wrap items-center gap-1.5">
+                            <span>{g.title}</span>
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                                g.active
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {g.active ? tr('চালু', 'Active') : tr('বন্ধ', 'Paused')}
+                            </span>
+                          </div>
+                          <div className="font-num text-xs text-[var(--muted)] mt-0.5">
+                            {lang === 'bn' ? meta.bn : meta.en} · {g.subBrand} · {formatTk(g.price)} ·{' '}
+                            {tr('সেলার:', 'Seller:')} {g.sellerName} ({g.sellerPhone}) · {g.completedCount || 0}{' '}
+                            {tr('সম্পন্ন', 'done')}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void updateUserGig(g.id, { active: !g.active })}
+                            className="rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-1.5 text-xs font-bold"
+                          >
+                            {g.active ? tr('বন্ধ করুন', 'Pause') : tr('চালু করুন', 'Activate')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteUserGig(g.id)}
+                            aria-label={tr('মুছুন', 'Delete')}
+                            className="h-9 w-9 flex items-center justify-center rounded-xl text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="py-10 text-center text-xs text-[var(--muted)]">
+                  {tr('এখনো কোনো ইউজার গিগ নেই', 'No user service gigs yet')}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl bg-[var(--card)] border border-[var(--line)] p-4 space-y-3">
+              <h2 className="font-bold text-base">
+                {tr(`গিগ অর্ডারসমূহ (${gigOrders.length})`, `Gig Orders (${gigOrders.length})`)}
+              </h2>
+              {gigOrders.length > 0 ? (
+                <div className="divide-y divide-[var(--line)]">
+                  {gigOrders.map((o) => (
+                    <div key={o.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-sm text-[var(--text)]">{o.gigTitle}</div>
+                        <div className="font-num text-xs text-[var(--muted)] mt-0.5">
+                          {tr('ক্রেতা:', 'Buyer:')} {o.buyerName} → {tr('সেলার:', 'Seller:')} {o.sellerName} ·{' '}
+                          {formatTk(o.amount)} · {o.targetInput} · {statusLabel(o.status, lang)}
+                        </div>
+                      </div>
+                      {o.status === 'pending' && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void resolveGigOrder(o.id, 'done', 'Admin Approved')}
+                            className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            {tr('সম্পন্ন করুন', 'Complete')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void resolveGigOrder(o.id, 'rejected', 'Admin Refunded')}
+                            className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            {tr('রিফান্ড', 'Refund')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 text-center text-xs text-[var(--muted)]">
+                  {tr('কোনো গিগ অর্ডার নেই', 'No gig orders yet')}
+                </div>
+              )}
             </div>
           </div>
         )}

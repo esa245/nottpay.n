@@ -62,6 +62,8 @@ import type {
   Banner,
   Campaign,
   DepositRecord,
+  GigCategory,
+  GigOrder,
   LedgerRecord,
   Offer,
   Operator,
@@ -77,6 +79,7 @@ import type {
   RoutePath,
   ShareFeedItem,
   SupportTicketRecord,
+  UserGig,
   UserProfile,
 } from '@/lib/types';
 
@@ -375,6 +378,35 @@ interface TelecomContextValue {
   depositToSavings: (amount: number) => Promise<boolean>;
   claimSavingsProfit: () => Promise<number>;
   withdrawFromSavings: (amount: number, includeProfit?: boolean) => Promise<boolean>;
+  userGigs: UserGig[];
+  gigOrders: GigOrder[];
+  pendingGigSellerOrdersCount: number;
+  createUserGig: (payload: {
+    category: GigCategory;
+    subBrand: string;
+    title: string;
+    description?: string;
+    price: number;
+    regularPrice?: number;
+    deliveryTime: string;
+    inputLabel: string;
+    tag?: string;
+  }) => Promise<string | null>;
+  updateUserGig: (
+    gigId: string,
+    patch: Partial<Pick<UserGig, 'title' | 'description' | 'price' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'>>
+  ) => Promise<boolean>;
+  deleteUserGig: (gigId: string) => Promise<boolean>;
+  orderUserGig: (payload: {
+    gigId: string;
+    targetInput: string;
+    buyerNote?: string;
+  }) => Promise<string | null>;
+  resolveGigOrder: (
+    gigOrderId: string,
+    action: 'done' | 'rejected',
+    deliveryProof?: string
+  ) => Promise<boolean>;
   seedStarterCatalog: () => Promise<void>;
   loginUser: (phone: string, pass: string) => Promise<void>;
   registerUser: (
@@ -404,6 +436,13 @@ function parseHashToRoute(rawHash: string): RoutePath {
   if (head === 'cashout') return { page: 'cashout' };
   if (head === 'deposit') return { page: 'deposit' };
   if (head === 'savings') return { page: 'savings' };
+  if (head === 'gigs') {
+    const sub = seg[1];
+    if (sub === 'recharge' || sub === 'offer' || sub === 'game' || sub === 'gift') {
+      return { page: 'gigs', category: sub };
+    }
+    return { page: 'gigs', category: 'all' };
+  }
   if (head === 'smm') return { page: 'smm' };
   if (head === 'svc') {
     const k = seg[1];
@@ -467,6 +506,8 @@ export function TelecomProvider({
   const [p2pNotifications, setP2pNotifications] = useState<AppNotification[]>([]);
   const [liveNotifBanner, setLiveNotifBanner] = useState<AppNotification | null>(null);
   const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>(() => loadLocalSnapshot('nottpay_cached_last_tickets', []));
+  const [userGigs, setUserGigs] = useState<UserGig[]>(() => loadLocalSnapshot('nottpay_cached_user_gigs', []));
+  const [gigOrders, setGigOrders] = useState<GigOrder[]>(() => loadLocalSnapshot('nottpay_cached_last_gig_orders', []));
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(isFirebaseConnectedNow);
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(() => getOfflineQueue().length);
   const [notifSoundEnabled, setNotifSoundEnabled] = useState<boolean>(() => {
@@ -1760,6 +1801,104 @@ export function TelecomProvider({
     };
   }, [uid]);
 
+  // User Service Gigs & Gig Orders real-time subscriptions
+  useEffect(() => {
+    if (!uid) return;
+    let gigsReceived = false;
+    const msOf = (v: unknown) =>
+      typeof v === 'number'
+        ? v
+        : v && typeof v === 'object' && 'toMillis' in v && typeof (v as { toMillis: () => number }).toMillis === 'function'
+        ? (v as { toMillis: () => number }).toMillis()
+        : 0;
+
+    const applyGigs = (val: unknown) => {
+      const list: UserGig[] =
+        val && typeof val === 'object'
+          ? Object.entries(val as Record<string, Omit<UserGig, 'id'>>)
+              .filter(([, item]) => item && typeof item === 'object' && Boolean(item.title))
+              .map(([id, item]) => ({ id, ...item } as UserGig))
+          : [];
+      list.sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt));
+      setUserGigs(list);
+      saveLocalSnapshot('nottpay_cached_user_gigs', list);
+    };
+
+    const unsubGigs = onValue(
+      ref(rtdb, 'userGigs'),
+      (snap) => {
+        gigsReceived = true;
+        const rawVal = snap.val();
+        if (rawVal && typeof rawVal === 'object') {
+          saveOfflineCache('userGigs', rawVal);
+        }
+        applyGigs(rawVal);
+      },
+      (error) => {
+        console.warn('userGigs listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'userGigs'));
+      }
+    );
+
+    const gigsFbTimer = setTimeout(() => {
+      if (gigsReceived) return;
+      void rtdbReadOnce('userGigs')
+        .then((val) => {
+          if (!gigsReceived) applyGigs(val);
+        })
+        .catch(() => {});
+    }, 2000);
+
+    let gigOrdersReceived = false;
+    const applyGigOrders = (val: unknown) => {
+      const list: GigOrder[] =
+        val && typeof val === 'object'
+          ? Object.entries(val as Record<string, Omit<GigOrder, 'id'>>)
+              .filter(
+                ([, item]) =>
+                  item &&
+                  typeof item === 'object' &&
+                  (item.buyerUid === uid || item.sellerUid === uid)
+              )
+              .map(([id, item]) => ({ id, ...item } as GigOrder))
+          : [];
+      list.sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt));
+      setGigOrders(list);
+      saveLocalSnapshot(`nottpay_cached_gig_orders_${uid}`, list);
+      saveLocalSnapshot('nottpay_cached_last_gig_orders', list);
+    };
+
+    const unsubGigOrders = onValue(
+      ref(rtdb, 'gigOrders'),
+      (snap) => {
+        gigOrdersReceived = true;
+        const rawVal = snap.val();
+        if (rawVal && typeof rawVal === 'object') {
+          saveOfflineCache('gigOrders', rawVal);
+        }
+        applyGigOrders(rawVal);
+      },
+      (error) => {
+        console.warn('gigOrders listener:', buildDatabaseErrorInfo(error, OperationType.LIST, 'gigOrders'));
+      }
+    );
+
+    const gigOrdersFbTimer = setTimeout(() => {
+      if (gigOrdersReceived) return;
+      void rtdbReadOnce('gigOrders')
+        .then((val) => {
+          if (!gigOrdersReceived) applyGigOrders(val);
+        })
+        .catch(() => {});
+    }, 2000);
+
+    return () => {
+      clearTimeout(gigsFbTimer);
+      clearTimeout(gigOrdersFbTimer);
+      unsubGigs();
+      unsubGigOrders();
+    };
+  }, [uid]);
+
   const postToShareFeed = useCallback(
     async (payload?: { message?: string; channel?: string; silent?: boolean }): Promise<boolean> => {
       if (!uid || !me) {
@@ -2799,6 +2938,408 @@ export function TelecomProvider({
     [uid, me, toast, tr]
   );
 
+  const createUserGig = useCallback(
+    async (payload: {
+      category: GigCategory;
+      subBrand: string;
+      title: string;
+      description?: string;
+      price: number;
+      regularPrice?: number;
+      deliveryTime: string;
+      inputLabel: string;
+      tag?: string;
+    }): Promise<string | null> => {
+      if (!uid || !me) {
+        toast(tr('আগে লগইন করুন', 'Please log in first'), 'err');
+        return null;
+      }
+      if (me.blocked) {
+        toast(tr('আপনার অ্যাকাউন্ট ব্লক করা আছে', 'Your account is blocked'), 'err');
+        return null;
+      }
+      const cleanTitle = payload.title.trim().slice(0, 90);
+      const price = Math.floor(Number(payload.price) || 0);
+      const regPrice = payload.regularPrice ? Math.floor(Number(payload.regularPrice) || 0) : 0;
+      const cleanBrand = payload.subBrand.trim().slice(0, 40) || 'Custom';
+      const cleanInputLabel = payload.inputLabel.trim().slice(0, 50) || tr('নম্বর / আইডি', 'Number / ID');
+      const cleanDelivery = payload.deliveryTime.trim().slice(0, 24) || '15 min';
+      const cleanDesc = (payload.description || '').trim().slice(0, 280);
+      const cleanTag = (payload.tag || '').trim().slice(0, 24);
+
+      if (cleanTitle.length < 3) {
+        toast(tr('গিগের শিরোনাম দিন', 'Enter a gig title'), 'err');
+        return null;
+      }
+      if (price < 5) {
+        toast(tr('সর্বনিম্ন মূল্য ৳৫ দিন', 'Minimum price is ৳5'), 'err');
+        return null;
+      }
+
+      const gigKey = push(ref(rtdb, 'userGigs')).key;
+      if (!gigKey) return null;
+
+      const sellerName = me.name || `User ${(me.phone || '').slice(-4)}`;
+      const gigData: Omit<UserGig, 'id'> = {
+        sellerUid: uid,
+        sellerName,
+        sellerPhone: me.phone || '',
+        sellerIsAgent: me.role === 'agent',
+        category: payload.category,
+        subBrand: cleanBrand,
+        title: cleanTitle,
+        ...(cleanDesc ? { description: cleanDesc } : {}),
+        price,
+        ...(regPrice > price ? { regularPrice: regPrice } : {}),
+        deliveryTime: cleanDelivery,
+        inputLabel: cleanInputLabel,
+        ...(cleanTag ? { tag: cleanTag } : {}),
+        ordersCount: 0,
+        completedCount: 0,
+        earnedTotal: 0,
+        active: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      try {
+        await rtdbWriteUpdate('', {
+          [`userGigs/${gigKey}`]: gigData,
+          [`users/${uid}/lastActiveAt`]: Date.now(),
+          [`users/${uid}/activityCount`]: (Number(me.activityCount) || 0) + 1,
+        });
+        toast(tr('আপনার সার্ভিস গিগ প্রকাশিত হয়েছে!', 'Your service gig is now live!'), 'ok');
+        return gigKey;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('গিগ প্রকাশ ব্যর্থ: ', 'Failed to publish gig: ') + msg, 'err');
+        return null;
+      }
+    },
+    [uid, me, toast, tr]
+  );
+
+  const updateUserGig = useCallback(
+    async (
+      gigId: string,
+      patch: Partial<
+        Pick<
+          UserGig,
+          'title' | 'description' | 'price' | 'regularPrice' | 'deliveryTime' | 'inputLabel' | 'subBrand' | 'tag' | 'active' | 'category'
+        >
+      >
+    ): Promise<boolean> => {
+      if (!uid || !gigId) return false;
+      try {
+        await rtdbWriteUpdate(`userGigs/${gigId}`, {
+          ...patch,
+          updatedAt: Date.now(),
+        });
+        toast(tr('গিগ আপডেট হয়েছে', 'Gig updated'), 'ok');
+        return true;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('আপডেট ব্যর্থ: ', 'Update failed: ') + msg, 'err');
+        return false;
+      }
+    },
+    [uid, toast, tr]
+  );
+
+  const deleteUserGig = useCallback(
+    async (gigId: string): Promise<boolean> => {
+      if (!uid || !gigId) return false;
+      try {
+        await rtdbWriteRemove(`userGigs/${gigId}`);
+        toast(tr('গিগ মুছে ফেলা হয়েছে', 'Gig deleted'), 'ok');
+        return true;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('মুছতে ব্যর্থ: ', 'Delete failed: ') + msg, 'err');
+        return false;
+      }
+    },
+    [uid, toast, tr]
+  );
+
+  const orderUserGig = useCallback(
+    async (payload: {
+      gigId: string;
+      targetInput: string;
+      buyerNote?: string;
+    }): Promise<string | null> => {
+      if (!uid || !me) {
+        toast(tr('আগে লগইন করুন', 'Please log in first'), 'err');
+        return null;
+      }
+      if (me.blocked) {
+        toast(tr('আপনার অ্যাকাউন্ট ব্লক করা আছে', 'Your account is blocked'), 'err');
+        return null;
+      }
+      const cleanInput = payload.targetInput.trim().slice(0, 120);
+      if (!cleanInput) {
+        toast(tr('প্রয়োজনীয় নম্বর / আইডি দিন', 'Enter the required number or ID'), 'err');
+        return null;
+      }
+
+      try {
+        const [gig, freshBuyer] = await Promise.all([
+          rtdbReadOnce<Omit<UserGig, 'id'>>(`userGigs/${payload.gigId}`),
+          rtdbReadOnce<Omit<UserProfile, 'id'>>(`users/${uid}`),
+        ]);
+        if (!gig || !gig.active) {
+          toast(tr('এই সার্ভিস গিগটি বর্তমানে চালু নেই', 'This service gig is unavailable'), 'err');
+          return null;
+        }
+        if (gig.sellerUid === uid) {
+          toast(tr('নিজের গিগ নিজে কেনা যাবে না', 'You cannot buy your own gig'), 'err');
+          return null;
+        }
+        if (!freshBuyer) {
+          toast(tr('ইউজার তথ্য পাওয়া যায়নি', 'User profile not found'), 'err');
+          return null;
+        }
+
+        const price = Number(gig.price) || 0;
+        const bal = Number(freshBuyer.balance) || 0;
+        const bonus = Number(freshBuyer.bonus) || 0;
+        if (bal + bonus < price) {
+          toast(
+            tr('পর্যাপ্ত ব্যালেন্স নেই। আগে অ্যাড মানি করুন।', 'Insufficient balance. Please add money first.'),
+            'err'
+          );
+          return null;
+        }
+
+        const useBonus = Math.min(bonus, price);
+        const useMain = price - useBonus;
+        const gigOrderId = push(ref(rtdb, 'gigOrders')).key;
+        const buyerOrderId = push(ref(rtdb, 'orders')).key;
+        const notifId = push(ref(rtdb, `notifications/${gig.sellerUid}`)).key;
+        if (!gigOrderId || !buyerOrderId) return null;
+
+        const buyerName = freshBuyer.name || me.name || 'User';
+        const buyerPhone = freshBuyer.phone || me.phone || '';
+        const cleanNote = (payload.buyerNote || '').trim().slice(0, 180);
+
+        const updates: Record<string, unknown> = {
+          [`gigOrders/${gigOrderId}`]: {
+            gigId: payload.gigId,
+            gigTitle: gig.title,
+            category: gig.category,
+            subBrand: gig.subBrand,
+            buyerUid: uid,
+            buyerName,
+            buyerPhone,
+            sellerUid: gig.sellerUid,
+            sellerName: gig.sellerName,
+            sellerPhone: gig.sellerPhone,
+            targetInput: cleanInput,
+            ...(cleanNote ? { buyerNote: cleanNote } : {}),
+            buyerOrderId,
+            amount: price,
+            paidBonus: useBonus,
+            paidMain: useMain,
+            status: 'pending',
+            createdAt: Date.now(),
+          },
+          [`orders/${buyerOrderId}`]: {
+            uid,
+            type: 'gig_buy',
+            title: `গিগ: ${gig.title}`,
+            operator: gig.subBrand,
+            number: cleanInput,
+            method: gig.sellerName,
+            recipientUid: gig.sellerUid,
+            recipientName: gig.sellerName,
+            amount: price,
+            fee: 0,
+            total: price,
+            paidBonus: useBonus,
+            paidMain: useMain,
+            ...(cleanNote ? { note: cleanNote } : {}),
+            status: 'pending',
+            createdAt: serverTimestamp(),
+          },
+          [`users/${uid}/balance`]: bal - useMain,
+          [`users/${uid}/bonus`]: bonus - useBonus,
+          [`users/${uid}/lastTx`]: buyerOrderId,
+          [`users/${uid}/lastActiveAt`]: Date.now(),
+          [`users/${uid}/activityCount`]: (Number(freshBuyer.activityCount) || 0) + 1,
+          [`userGigs/${payload.gigId}/ordersCount`]: (Number(gig.ordersCount) || 0) + 1,
+        };
+
+        if (notifId) {
+          updates[`notifications/${gig.sellerUid}/${notifId}`] = {
+            type: 'gig_order',
+            title: tr('নতুন সার্ভিস গিগ অর্ডার!', 'New Service Gig Order!'),
+            body: tr(
+              `${buyerName} আপনার "${gig.title}" (${formatTk(price)}) অর্ডার করেছেন — ডেলিভারি দিয়ে আয় করুন!`,
+              `${buyerName} ordered "${gig.title}" (${formatTk(price)}) — deliver to earn!`
+            ),
+            tradeId: gigOrderId,
+            fromUid: uid,
+            fromName: buyerName,
+            fromPhone: buyerPhone,
+            read: false,
+            createdAt: Date.now(),
+          };
+        }
+
+        await rtdbWriteUpdate('', updates);
+        toast(tr('গিগ অর্ডার সফলভাবে পাঠানো হয়েছে!', 'Gig order placed successfully!'), 'ok');
+        return gigOrderId;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('অর্ডার ব্যর্থ: ', 'Order failed: ') + msg, 'err');
+        return null;
+      }
+    },
+    [uid, me, toast, tr]
+  );
+
+  const resolveGigOrder = useCallback(
+    async (
+      gigOrderId: string,
+      action: 'done' | 'rejected',
+      deliveryProof?: string
+    ): Promise<boolean> => {
+      if (!uid || !me) return false;
+      try {
+        const order = await rtdbReadOnce<Omit<GigOrder, 'id'>>(`gigOrders/${gigOrderId}`);
+        if (!order || order.status !== 'pending') {
+          toast(tr('এই গিগ অর্ডারটি ইতিমধ্যে প্রসেস হয়েছে', 'This gig order has already been processed'), 'err');
+          return false;
+        }
+        const isAdminActor = me.role === 'admin';
+        if (order.sellerUid !== uid && !isAdminActor) {
+          toast(tr('শুধুমাত্র গিগ সেলার এটি ডেলিভারি বা বাতিল করতে পারবেন', 'Only the gig seller can resolve this order'), 'err');
+          return false;
+        }
+
+        const [seller, buyer, gig] = await Promise.all([
+          rtdbReadOnce<Omit<UserProfile, 'id'>>(`users/${order.sellerUid}`),
+          rtdbReadOnce<Omit<UserProfile, 'id'>>(`users/${order.buyerUid}`),
+          rtdbReadOnce<Omit<UserGig, 'id'>>(`userGigs/${order.gigId}`),
+        ]);
+
+        const cleanProof = (deliveryProof || '').trim().slice(0, 180);
+        const ledgerId = push(ref(rtdb, 'ledger')).key;
+        const buyerNotifId = push(ref(rtdb, `notifications/${order.buyerUid}`)).key;
+        const amount = Number(order.amount) || 0;
+
+        if (action === 'rejected') {
+          const updates: Record<string, unknown> = {
+            [`gigOrders/${gigOrderId}/status`]: 'rejected',
+            [`gigOrders/${gigOrderId}/resolvedAt`]: Date.now(),
+            ...(cleanProof ? { [`gigOrders/${gigOrderId}/deliveryProof`]: cleanProof } : {}),
+            ...(order.buyerOrderId ? { [`orders/${order.buyerOrderId}/status`]: 'rejected' } : {}),
+          };
+          if (buyer) {
+            updates[`users/${order.buyerUid}/balance`] =
+              (Number(buyer.balance) || 0) + (Number(order.paidMain) || 0);
+            updates[`users/${order.buyerUid}/bonus`] =
+              (Number(buyer.bonus) || 0) + (Number(order.paidBonus) || 0);
+          }
+          if (ledgerId) {
+            updates[`ledger/${ledgerId}`] = {
+              uid: order.buyerUid,
+              type: 'gig_refund',
+              amount,
+              note: `Gig Refund: ${order.gigTitle}${cleanProof ? ` (${cleanProof})` : ''}`,
+              createdAt: serverTimestamp(),
+            };
+          }
+          if (buyerNotifId) {
+            updates[`notifications/${order.buyerUid}/${buyerNotifId}`] = {
+              type: 'gig_order',
+              title: tr('গিগ অর্ডার বাতিল ও রিফান্ড', 'Gig Order Cancelled & Refunded'),
+              body: tr(
+                `"${order.gigTitle}" বাতিল হয়েছে এবং ${formatTk(amount)} আপনার ওয়ালেটে ফেরত এসেছে।`,
+                `"${order.gigTitle}" was cancelled and ${formatTk(amount)} refunded to your wallet.`
+              ),
+              tradeId: gigOrderId,
+              fromUid: order.sellerUid,
+              fromName: order.sellerName,
+              fromPhone: order.sellerPhone,
+              read: false,
+              createdAt: Date.now(),
+            };
+          }
+          await rtdbWriteUpdate('', updates);
+          toast(tr('অর্ডার বাতিল ও ক্রেতাকে রিফান্ড করা হয়েছে', 'Order rejected and refunded to buyer'), 'ok');
+          return true;
+        }
+
+        // action === 'done' -> Seller completes service and receives full payment in main balance!
+        const updates: Record<string, unknown> = {
+          [`gigOrders/${gigOrderId}/status`]: 'done',
+          [`gigOrders/${gigOrderId}/resolvedAt`]: Date.now(),
+          ...(cleanProof ? { [`gigOrders/${gigOrderId}/deliveryProof`]: cleanProof } : {}),
+          ...(order.buyerOrderId ? { [`orders/${order.buyerOrderId}/status`]: 'done' } : {}),
+        };
+        if (seller) {
+          updates[`users/${order.sellerUid}/balance`] = (Number(seller.balance) || 0) + amount;
+          updates[`users/${order.sellerUid}/gigEarnedTotal`] =
+            (Number(seller.gigEarnedTotal) || 0) + amount;
+          updates[`users/${order.sellerUid}/gigOrdersDone`] =
+            (Number(seller.gigOrdersDone) || 0) + 1;
+          updates[`users/${order.sellerUid}/lastActiveAt`] = Date.now();
+          updates[`users/${order.sellerUid}/activityCount`] =
+            (Number(seller.activityCount) || 0) + 2;
+        }
+        if (gig) {
+          updates[`userGigs/${order.gigId}/completedCount`] = (Number(gig.completedCount) || 0) + 1;
+          updates[`userGigs/${order.gigId}/earnedTotal`] = (Number(gig.earnedTotal) || 0) + amount;
+        }
+        if (ledgerId) {
+          updates[`ledger/${ledgerId}`] = {
+            uid: order.sellerUid,
+            type: 'gig_income',
+            amount,
+            note: `Gig Income: ${order.gigTitle} (${order.buyerName})`,
+            createdAt: serverTimestamp(),
+          };
+        }
+        if (buyerNotifId) {
+          updates[`notifications/${order.buyerUid}/${buyerNotifId}`] = {
+            type: 'gig_order',
+            title: tr('গিগ অর্ডার ডেলিভারি সম্পন্ন!', 'Gig Order Delivered!'),
+            body: tr(
+              `${order.sellerName} আপনার "${order.gigTitle}" ডেলিভারি দিয়েছেন${
+                cleanProof ? ` (${cleanProof})` : ''
+              }।`,
+              `${order.sellerName} completed your "${order.gigTitle}" order${
+                cleanProof ? ` (${cleanProof})` : ''
+              }.`
+            ),
+            tradeId: gigOrderId,
+            fromUid: order.sellerUid,
+            fromName: order.sellerName,
+            fromPhone: order.sellerPhone,
+            read: false,
+            createdAt: Date.now(),
+          };
+        }
+
+        await rtdbWriteUpdate('', updates);
+        toast(
+          tr(
+            `ডেলিভারি সম্পন্ন! আপনার মেইন ব্যালেন্সে +${formatTk(amount)} যোগ হয়েছে!`,
+            `Delivered! +${formatTk(amount)} added to your main balance!`
+          ),
+          'ok'
+        );
+        return true;
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        toast(tr('প্রসেস ব্যর্থ: ', 'Process failed: ') + msg, 'err');
+        return false;
+      }
+    },
+    [uid, me, toast, tr]
+  );
+
   // Subscribe to real-time messages of the currently open P2P chat & auto-mark as read
   useEffect(() => {
     if (!uid || !activeP2pChatPartner?.uid) {
@@ -3762,6 +4303,14 @@ export function TelecomProvider({
     depositToSavings,
     claimSavingsProfit,
     withdrawFromSavings,
+    userGigs,
+    gigOrders,
+    pendingGigSellerOrdersCount: gigOrders.filter((o) => o.sellerUid === uid && o.status === 'pending').length,
+    createUserGig,
+    updateUserGig,
+    deleteUserGig,
+    orderUserGig,
+    resolveGigOrder,
     seedStarterCatalog,
     loginUser,
     registerUser,

@@ -134,7 +134,7 @@ export interface FeatureItem {
   k: string;
   t: string;
   en: string;
-  i: 'swap' | 'phone' | 'cash' | 'wallet' | 'bulb' | 'gift' | 'share' | 'users' | 'game' | 'tag' | 'headset' | 'list' | 'savings';
+  i: 'swap' | 'phone' | 'cash' | 'wallet' | 'bulb' | 'gift' | 'share' | 'users' | 'game' | 'tag' | 'headset' | 'list' | 'savings' | 'gigs';
   c: string;
   r: string;
   extra?: boolean;
@@ -146,15 +146,66 @@ export const FEATS: FeatureItem[] = [
   { k: 'cashOut', t: 'ক্যাশ আউট', en: 'Cash Out', i: 'cash', c: '#0ea5e9', r: '#/cashout' },
   { k: 'addMoney', t: 'অ্যাড মানি', en: 'Add Money', i: 'wallet', c: '#7c3aed', r: '#/deposit' },
   { k: 'savings', t: 'সেভিংস ১৫%', en: 'Savings 15%', i: 'savings', c: '#00C853', r: '#/savings' },
-  { k: 'payBill', t: 'SMM', en: 'SMM Panel', i: 'bulb', c: '#f59e0b', r: '#/smm' },
+  { k: 'gigs', t: 'সার্ভিস গিগ', en: 'Service Gigs', i: 'gigs', c: '#8b5cf6', r: '#/gigs' },
   { k: 'offers', t: 'স্পেশাল অফার', en: 'Hot Offers', i: 'gift', c: '#ec4899', r: '#/offers' },
-  { k: 'partner', t: 'পার্টনার', en: 'Partner', i: 'share', c: '#4f46e5', r: '#/refer' },
+  { k: 'payBill', t: 'SMM', en: 'SMM Panel', i: 'bulb', c: '#f59e0b', r: '#/smm' },
+  { k: 'partner', t: 'পার্টনার', en: 'Partner', i: 'share', c: '#4f46e5', r: '#/refer', extra: true },
   { k: 'myUsers', t: 'মাই ইউজার', en: 'My Users', i: 'users', c: '#06b6d4', r: '#/myusers', extra: true },
   { k: 'game', t: 'গেম টপ-আপ', en: 'Game Top-Up', i: 'game', c: '#ef4444', r: '#/svc/game', extra: true },
   { k: 'giftCard', t: 'গিফট কার্ড', en: 'Gift Card', i: 'tag', c: '#14b8a6', r: '#/svc/gift', extra: true },
   { k: 'support', t: 'সাপোর্ট', en: 'Support', i: 'headset', c: '#f97316', r: '#/support', extra: true },
   { k: 'statement', t: 'স্টেটমেন্ট', en: 'Statement', i: 'list', c: '#64748b', r: '#/statement', extra: true },
 ];
+
+export const GIG_CATEGORIES = [
+  {
+    id: 'recharge' as const,
+    bn: 'মোবাইল রিচার্জ',
+    en: 'Mobile Recharge',
+    color: '#16a34a',
+    defaultInputBn: 'মোবাইল নম্বর',
+    defaultInputEn: 'Mobile Number',
+    brands: ['Grameenphone', 'Robi', 'Banglalink', 'Airtel', 'Teletalk', 'Global Topup'],
+  },
+  {
+    id: 'offer' as const,
+    bn: 'স্পেশাল অফার',
+    en: 'Special Offers',
+    color: '#ec4899',
+    defaultInputBn: 'অফার নেওয়ার নম্বর',
+    defaultInputEn: 'Target Mobile Number',
+    brands: ['GP Drive Pack', 'Robi Combo', 'Banglalink Offer', 'Airtel Drive', 'Teletalk Pack'],
+  },
+  {
+    id: 'game' as const,
+    bn: 'গেম টপ-আপ',
+    en: 'Game Top-Up',
+    color: '#ef4444',
+    defaultInputBn: 'প্লেয়ার ID / UID',
+    defaultInputEn: 'Player ID / UID',
+    brands: ['Free Fire', 'PUBG Mobile', 'Mobile Legends', 'Valorant', 'Call of Duty', 'eFootball'],
+  },
+  {
+    id: 'gift' as const,
+    bn: 'গিফট কার্ড',
+    en: 'Gift Cards',
+    color: '#0ea5e9',
+    defaultInputBn: 'ডেলিভারি ইমেইল / নম্বর',
+    defaultInputEn: 'Delivery Email / Phone',
+    brands: ['Google Play', 'Apple App Store', 'Steam', 'Netflix', 'PlayStation', 'Razer Gold'],
+  },
+] as const;
+
+export const GIG_DELIVERY_TIMES = [
+  { id: '5 min', bn: '৫ মিনিট', en: '5 min' },
+  { id: '15 min', bn: '১৫ মিনিট', en: '15 min' },
+  { id: '30 min', bn: '৩০ মিনিট', en: '30 min' },
+  { id: '1 hour', bn: '১ ঘণ্টা', en: '1 hour' },
+] as const;
+
+export function getGigCategoryMeta(cat: string) {
+  return GIG_CATEGORIES.find((c) => c.id === cat) || GIG_CATEGORIES[0];
+}
 
 export function getFeatTitle(key: string, lang: AppLang = 'en'): string {
   const f = FEATS.find((item) => item.k === key);

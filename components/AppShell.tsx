@@ -3,6 +3,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  BriefcaseBusiness,
   Check,
   Gift,
   Globe,
@@ -36,6 +37,7 @@ import { AgentBuyView, AgentOffersView } from './AgentViews';
 import { DepositView, RechargeView, SendMoneyView, ServiceView } from './WalletActionsView';
 import { SmmPanelView } from './SmmPanelView';
 import { SavingsView } from './SavingsView';
+import { GigsMarketView } from './GigsMarketView';
 import {
   MyUsersView,
   ProfileView,
@@ -153,15 +155,18 @@ function BottomNav() {
 }
 
 function DesktopSidebar() {
-  const { C, route, navigate, theme, toggleTheme, setQrModalOpen, lang, toggleLang, tr } = useTelecom();
+  const { C, route, navigate, theme, toggleTheme, setQrModalOpen, lang, toggleLang, tr, pendingGigSellerOrdersCount } = useTelecom();
   const page = route.page;
 
   const links = [
     { label: tr('হোম', 'Home'), href: '#/', Icon: Home, active: page === 'home' },
+    { label: tr('সার্ভিস গিগ ও আয়', 'Service Gigs'), href: '#/gigs', Icon: BriefcaseBusiness, active: page === 'gigs', badge: pendingGigSellerOrdersCount },
     { label: tr('স্পেশাল অফার', 'Hot Offers'), href: '#/offers', Icon: Gift, active: page === 'offers' },
     { label: tr('এজেন্ট অফার', 'Agent Offers'), href: '#/agent-offers', Icon: Sparkles, active: page === 'agentOffers' },
     { label: tr('এজেন্ট টাকা ক্রয়', 'Buy Agent Funds'), href: '#/agent-buy', Icon: HandCoins, active: page === 'agentBuy' },
     { label: tr('মোবাইল রিচার্জ', 'Mobile Recharge'), href: '#/recharge', Icon: Smartphone, active: page === 'recharge' },
+    { label: tr('গেম টপ-আপ', 'Game Top-Up'), href: '#/svc/game', Icon: Sparkles, active: page === 'svc' && route.serviceKey === 'game' },
+    { label: tr('গিফট কার্ড', 'Gift Card'), href: '#/svc/gift', Icon: Gift, active: page === 'svc' && route.serviceKey === 'gift' },
     { label: tr('সেভিংস (১৫%)', 'Savings (15%)'), href: '#/savings', Icon: PiggyBank, active: page === 'savings' },
     { label: tr('SMM প্যানেল', 'SMM Panel'), href: '#/smm', Icon: Sparkles, active: page === 'smm' },
     { label: tr('অ্যাড মানি', 'Add Money'), href: '#/deposit', Icon: Wallet, active: page === 'deposit' },
@@ -223,7 +228,12 @@ function DesktopSidebar() {
                 item.active ? 'text-[var(--neon-green)]' : ''
               }`}
             />
-            <span>{item.label}</span>
+            <span className="flex-1 text-left truncate">{item.label}</span>
+            {'badge' in item && item.badge && item.badge > 0 ? (
+              <span className="font-num rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                {item.badge}
+              </span>
+            ) : null}
           </button>
         ))}
       </nav>
@@ -353,6 +363,9 @@ function TelecomContent() {
         break;
       case 'savings':
         viewNode = <SavingsView />;
+        break;
+      case 'gigs':
+        viewNode = <GigsMarketView initialCategory={route.category || 'all'} />;
         break;
       case 'smm':
         viewNode = <SmmPanelView />;

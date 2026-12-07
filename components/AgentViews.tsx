@@ -39,6 +39,7 @@ import type { Offer } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox } from './BrandMedia';
+import { GigShowcaseStrip } from './GigsMarketView';
 
 function BecomeAgentPrompt({
   title,
@@ -928,6 +929,13 @@ export function AgentOffersView() {
             <p className="text-sm">{tr('কোনো অফার পাওয়া যায়নি', 'No offers found')}</p>
           </div>
         )}
+
+        <GigShowcaseStrip
+          defaultCategory="offer"
+          showCategoryTabs={false}
+          title={tr('ইউজার ও এজেন্ট অফার গিগ', 'User & Agent Offer Gigs')}
+          subtitle={tr('নিজের স্পেশাল অফার গিগ যোগ করে সরাসরি আয় করুন', 'Publish your offer gig to earn directly')}
+        />
       </div>
 
       {/* Purchase Modal */}

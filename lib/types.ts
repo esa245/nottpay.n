@@ -119,6 +119,8 @@ export interface UserProfile {
   savingsProfit?: number;
   savingsUpdatedAt?: number;
   savingsTotalEarned?: number;
+  gigEarnedTotal?: number;
+  gigOrdersDone?: number;
   createdAt?: FirestoreTimestamp;
 }
 
@@ -359,6 +361,8 @@ export interface LedgerRecord {
     | 'savings_deposit'
     | 'savings_profit'
     | 'savings_withdraw'
+    | 'gig_income'
+    | 'gig_refund'
     | string;
   amount: number;
   note?: string;
@@ -420,6 +424,55 @@ export interface TxItem {
   ts: FirestoreTimestamp;
 }
 
+export type GigCategory = 'recharge' | 'offer' | 'game' | 'gift';
+
+export interface UserGig {
+  id: string;
+  sellerUid: string;
+  sellerName: string;
+  sellerPhone: string;
+  sellerIsAgent?: boolean;
+  category: GigCategory;
+  subBrand: string;
+  title: string;
+  description?: string;
+  price: number;
+  regularPrice?: number;
+  deliveryTime: string;
+  inputLabel: string;
+  tag?: string;
+  ordersCount?: number;
+  completedCount?: number;
+  earnedTotal?: number;
+  active: boolean;
+  createdAt?: FirestoreTimestamp;
+  updatedAt?: number;
+}
+
+export interface GigOrder {
+  id: string;
+  gigId: string;
+  gigTitle: string;
+  category: GigCategory;
+  subBrand: string;
+  buyerUid: string;
+  buyerName: string;
+  buyerPhone: string;
+  sellerUid: string;
+  sellerName: string;
+  sellerPhone: string;
+  targetInput: string;
+  buyerNote?: string;
+  buyerOrderId?: string;
+  amount: number;
+  paidBonus: number;
+  paidMain: number;
+  deliveryProof?: string;
+  status: 'pending' | 'done' | 'rejected' | string;
+  createdAt?: FirestoreTimestamp;
+  resolvedAt?: number;
+}
+
 export type RoutePath =
   | { page: 'home' }
   | { page: 'offers'; operatorId?: string }
@@ -430,6 +483,7 @@ export type RoutePath =
   | { page: 'cashout' }
   | { page: 'deposit' }
   | { page: 'savings' }
+  | { page: 'gigs'; category?: GigCategory | 'all' }
   | { page: 'smm' }
   | { page: 'svc'; serviceKey: 'bill' | 'game' | 'gift' }
   | { page: 'statement' }

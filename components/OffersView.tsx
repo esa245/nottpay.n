@@ -19,6 +19,7 @@ import type { Offer } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox } from './BrandMedia';
+import { GigShowcaseStrip } from './GigsMarketView';
 
 export function OffersOperatorGrid() {
   const { ops, offers, me, navigate, tr } = useTelecom();
@@ -96,6 +97,13 @@ export function OffersOperatorGrid() {
             <p className="text-sm font-medium">{tr('এখনো কোনো অপারেটর নেই', 'No operators available yet')}</p>
           </div>
         )}
+
+        <GigShowcaseStrip
+          defaultCategory="offer"
+          showCategoryTabs={false}
+          title={tr('ইউজার স্পেশাল অফার গিগ', 'User Special Offer Gigs')}
+          subtitle={tr('অন্যান্য ইউজারদের ড্রাইভ অফার বা নিজের অফার গিগ যোগ করে আয় করুন', 'Order user special offers or add your own offer gig')}
+        />
       </div>
     </div>
   );
@@ -378,6 +386,15 @@ export function OfferListView({ operatorId }: { operatorId: string }) {
             <p className="text-sm">{tr('এই ক্যাটাগরিতে কোনো অফার নেই', 'No offers in this category')}</p>
           </div>
         )}
+
+        <div className="px-4 md:px-0 pt-2">
+          <GigShowcaseStrip
+            defaultCategory="offer"
+            showCategoryTabs={false}
+            title={tr('ইউজার স্পেশাল অফার গিগ', 'User Special Offer Gigs')}
+            subtitle={tr('নিজের ড্রাইভ অফার গিগ যোগ করে ইনকাম করুন', 'Publish your own offer gig to earn')}
+          />
+        </div>
       </div>
 
       {/* Purchase Bottom Sheet */}

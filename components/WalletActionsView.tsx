@@ -32,6 +32,7 @@ import type { RecipientLookup } from '@/lib/types';
 import { useTelecom } from './TelecomContext';
 import { InnerTopBar } from './InnerTopBar';
 import { LogoBox } from './BrandMedia';
+import { GigShowcaseStrip } from './GigsMarketView';
 
 function QuickAmountField({
   label,
@@ -410,6 +411,15 @@ export function RechargeView() {
           {busy ? tr('রিচার্জ পাঠানো হচ্ছে...', 'Sending Recharge...') : tr('রিচার্জ করুন', 'Recharge Now')}
         </button>
       </form>
+
+      <div className="max-w-lg mx-auto px-4 md:px-6 mt-2">
+        <GigShowcaseStrip
+          defaultCategory="recharge"
+          showCategoryTabs={false}
+          title={tr('ইউজার মোবাইল রিচার্জ গিগ', 'User Mobile Recharge Gigs')}
+          subtitle={tr('অন্যদের থেকে রিচার্জ কিনুন বা নিজের গিগ যোগ করে আয় করুন', 'Order from sellers or add your recharge gig to earn')}
+        />
+      </div>
     </div>
   );
 }
@@ -1081,6 +1091,25 @@ export function ServiceView({ serviceKey }: { serviceKey: 'bill' | 'game' | 'gif
           {busy ? tr('অপেক্ষা করুন...', 'Submitting...') : tr('রিকোয়েস্ট পাঠান', 'Submit Request')}
         </button>
       </form>
+
+      {(serviceKey === 'game' || serviceKey === 'gift') && (
+        <div className="max-w-lg mx-auto px-4 md:px-6 mt-2">
+          <GigShowcaseStrip
+            defaultCategory={serviceKey}
+            showCategoryTabs={false}
+            title={
+              serviceKey === 'game'
+                ? tr('ইউজার গেম টপ-আপ গিগসমূহ', 'User Game Top-Up Gigs')
+                : tr('ইউজার গিফট কার্ড গিগসমূহ', 'User Gift Card Gigs')
+            }
+            subtitle={
+              serviceKey === 'game'
+                ? tr('প্লেয়ারদের দেওয়া গেম টপ-আপ গিগ বা নিজের গিগ যোগ করে আয় করুন', 'Buy from sellers or publish your Game Top-Up gig')
+                : tr('ইউজারদের দেওয়া গিফট কার্ড গিগ বা নিজের গিগ যোগ করে আয় করুন', 'Buy from sellers or publish your Gift Card gig')
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }

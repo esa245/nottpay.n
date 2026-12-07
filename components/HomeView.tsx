@@ -8,6 +8,7 @@ import {
   Banknote,
   Bell,
   BellRing,
+  BriefcaseBusiness,
   ChevronDown,
   Clock,
   Facebook,
@@ -53,6 +54,7 @@ import { BannerSlider } from './BannerSlider';
 import { LogoBox } from './BrandMedia';
 import { P2pHomeSection } from './P2pHomeSection';
 import { PWAInstallButton } from './PwaComponents';
+import { GigShowcaseStrip } from './GigsMarketView';
 
 function FeatureIcon({ name }: { name: FeatureItem['i'] }) {
   const cls = 'h-6 w-6';
@@ -83,6 +85,8 @@ function FeatureIcon({ name }: { name: FeatureItem['i'] }) {
       return <List className={cls} />;
     case 'savings':
       return <PiggyBank className={cls} />;
+    case 'gigs':
+      return <BriefcaseBusiness className={cls} />;
   }
 }
 
@@ -637,6 +641,9 @@ export function HomeView() {
             <BannerSlider />
           </div>
 
+          {/* User Service Gigs & Income (Recharge, Offer, Game Top-Up, Gift Card) */}
+          <GigShowcaseStrip defaultCategory="all" maxItems={6} />
+
           {/* P2P System (Buy & Sell) */}
           <P2pHomeSection />
         </div>
@@ -812,6 +819,20 @@ export function HomeView() {
                         >
                           <Wallet className="h-3 w-3" />
                           <span>{tr('হিসাব', 'Statement')}</span>
+                        </button>
+                      ) : n.type === 'gig_order' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void markNotifRead(n.id);
+                            setNotifOpen(false);
+                            navigate('#/gigs');
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white"
+                          style={{ background: 'linear-gradient(135deg, var(--p), var(--p2))' }}
+                        >
+                          <BriefcaseBusiness className="h-3 w-3" />
+                          <span>{tr('গিগ দেখুন', 'Open Gig')}</span>
                         </button>
                       ) : (
                         <button
